@@ -8,7 +8,7 @@
 
 ## 部署与首次使用
 
-[Docker Hub 镜像](https://hub.docker.com/r/jinshenganyuci/cpr-dash) 同时提供 `linux/amd64` 和 `linux/arm64`。Docker 会自动选择对应架构。[docker-compose.yml](docker-compose.yml) 固定使用 `jinshenganyuci/cpr-dash:v0.1.1`，如需跟随最新发布，可改用 `jinshenganyuci/cpr-dash:latest`。
+[Docker Hub 镜像](https://hub.docker.com/r/jinshenganyuci/cpr-dash) 同时提供 `linux/amd64` 和 `linux/arm64`。Docker 会自动选择对应架构。[docker-compose.yml](docker-compose.yml) 默认使用 `jinshenganyuci/cpr-dash:latest` 跟随最新发布。
 
 1. 将 [docker-compose.yml](https://raw.githubusercontent.com/jinshenganyuci/cpr-dash/main/docker-compose.yml) 放到独立的部署目录，或将其内容粘贴到容器管理平台的 Compose 项目。无需下载源码或在部署机编译。
 2. 在平台私有环境变量中设置 `DASH_ADMIN_PASSWORD`，或参考 [.env.example](.env.example) 在同目录创建仅管理员可读的 `.env`。填入独立的 12–256 位初始密码。直接部署项目即可。使用命令行部署时，在项目目录执行以下命令。
@@ -31,9 +31,9 @@
 
 公网使用前请配置 HTTPS，反向代理保留 Host 并正确传递 X-Forwarded-Proto。应用从根路径提供服务。建议在反代另行限制 `/admin` 与 `/api/admin/` 的访问来源。CPR 管理密钥只在设置时提交给后端，管理页只取得是否已设置的标记。连接地址可在登录后编辑。请勿把凭证放入 URL、标题或公开备注。
 
-### 从 v0.1.0 升级
+### 升级镜像
 
-保留原 Compose 项目、环境变量和同目录的 `./data`，将镜像标签改为 `v0.1.1` 后拉取并重新创建容器。无需迁移加密配置、首页快照或重置卡缓存。原有展示模式会保留，升级不会自动公开完整邮箱。重建容器后需重新登录管理页。
+保留原 Compose 项目、环境变量和同目录的 `./data`，确认镜像为 `jinshenganyuci/cpr-dash:latest` 后拉取并重新创建容器即可。无需迁移加密配置、首页快照或重置卡缓存。原有展示模式会保留，升级不会自动公开完整邮箱。重建容器后需重新登录管理页。
 
 ## 页面与数据边界
 

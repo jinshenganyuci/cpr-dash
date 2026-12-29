@@ -153,6 +153,23 @@ async function filters(page, snapshot) {
     assert.deepEqual(values, [...values].sort((a,b) => key.endsWith('_asc') ? a - b : b - a), key);
   }
   await select.selectOption('default');
+  const defaultIds = await rows.evaluateAll(rs => rs.map(r => r.dataset.account));
+  const tier = plan => {
+    const p = String(plan || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+    if (p === 'prolite' || (p.includes('pro') && p.includes('lite'))) return 1;
+    if (p === 'pro' || p.startsWith('pro')) return 0;
+    if (p.includes('business')) return 2;
+    if (p.includes('plus')) return 3;
+    return 4;
+  };
+  const defaultRanks = defaultIds.map(id => {
+    const a = byID.get(id);
+    return [tier(a.plan), a.windows.at(-1)?.usedPercent ?? Infinity];
+  });
+  for (let i = 1; i < defaultRanks.length; i++) {
+    const [pt, pu] = defaultRanks[i - 1], [ct, cu] = defaultRanks[i];
+    assert.ok(pt < ct || (pt === ct && pu <= cu), 'Default order must sort Pro -> ProLite -> Business -> Plus, then usage ascending');
+  }
   const amount = page.locator('#kpi-grid > *').last();
   const weekly = await amount.textContent();
   await page.locator('#fc-monthly').click();

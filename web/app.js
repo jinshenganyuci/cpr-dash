@@ -143,7 +143,7 @@
       id: text(a.id), name: text(a.name) || '未命名账号', groupIds: arr(a.groupIds).map(text),
       plan: displayPlan(a.plan), status: text(a.status), available: !!a.available,
       usedSlots: finite(a.usedSlots), totalSlots: finite(a.totalSlots), costUsd: finite(a.costUsd),
-      requestCount: finite(a.requestCount), tokensDisplay: compact(a.tokens), cacheHitRate: percent(a.cacheHitRate),
+      requestCount: finite(a.requestCount), tokens: finite(a.tokens), tokensDisplay: compact(a.tokens), cacheHitRate: percent(a.cacheHitRate),
       lastUsedAt: text(a.lastUsedAt), recovery,
       windows: arr(a.windows).map(w => ({
         label: escape(w.label) || '额度窗口', usedPercent: finite(w.usedPercent), resetAt: w.resetAt,
@@ -201,6 +201,39 @@
     if (pct >= 90) return 'linear-gradient(90deg, #f87171, #dc2626)';
     if (pct >= 70) return 'linear-gradient(90deg, #fbbf24, #d97706)';
     return 'linear-gradient(90deg, #34d399, #059669)';
+  }
+
+  function planRank(plan) {
+    const p = String(plan || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+    if (p === 'prolite' || (p.includes('pro') && p.includes('lite'))) return 1;
+    if (p === 'pro' || p.startsWith('pro')) return 0;
+    if (p.includes('business')) return 2;
+    if (p.includes('plus')) return 3;
+    return 4;
+  }
+
+  function compareDefaultAccounts(a, b) {
+    const tierDiff = planRank(a.plan) - planRank(b.plan);
+    if (tierDiff !== 0) return tierDiff;
+    const ua = primaryWindow(a).usedPercent, ub = primaryWindow(b).usedPercent;
+    if (ua == null || ub == null) {
+      if (ua !== ub) return Number(ua == null) - Number(ub == null);
+    } else if (ua !== ub) {
+      return ua - ub;
+    }
+    const ta = a.tokens, tb = b.tokens;
+    if (ta == null || tb == null) {
+      if (ta !== tb) return Number(ta == null) - Number(tb == null);
+    } else if (ta !== tb) {
+      return ta - tb;
+    }
+    const ca = a.costUsd, cb = b.costUsd;
+    if (ca == null || cb == null) {
+      if (ca !== cb) return Number(ca == null) - Number(cb == null);
+    } else if (ca !== cb) {
+      return ca - cb;
+    }
+    return groupFor(a).order - groupFor(b).order;
   }
 
   function meterTextColor(pct) {
@@ -723,7 +756,8 @@
       forecast_desc: a => a.forecast[fcKey].usdNum
     }[sortBy];
     list.sort((a,b) => {
-      if (!sortValue) return groupFor(a).order - groupFor(b).order;
+      if (sortBy === 'group') return groupFor(a).order - groupFor(b).order;
+      if (!sortValue) return compareDefaultAccounts(a, b);
       const x = sortValue(a), y = sortValue(b);
       if (x == null || y == null) return Number(x == null) - Number(y == null);
       return sortBy === 'usage_asc' ? x - y : y - x;
