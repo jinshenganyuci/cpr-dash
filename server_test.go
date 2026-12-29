@@ -91,6 +91,13 @@ func TestSessionAndConnection(t *testing.T) {
 		t.Fatal("missing connection or wrong initial name mode")
 	}
 	form["key"] = ""
+	form["nameMode"] = "unsupported"
+	requireCode(t, post("settings", form, cookie), 400)
+	form["nameMode"] = "full_email"
+	requireCode(t, post("settings", form, cookie), 200)
+	if a.cfg.NameMode != "full_email" || a.cfg.Key != key {
+		t.Fatal("display change lost the stored connection")
+	}
 	form["title"] = key
 	requireCode(t, post("settings", form, cookie), 400)
 	form["title"] = "看板"
@@ -120,7 +127,7 @@ func TestSessionAndConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer restart.store.lock.Close()
-	if !restart.cfg.Password.check(next) || restart.cfg.Key != key {
+	if !restart.cfg.Password.check(next) || restart.cfg.Key != key || restart.cfg.NameMode != "full_email" {
 		t.Fatal("initial environment overwrote persistent settings")
 	}
 }

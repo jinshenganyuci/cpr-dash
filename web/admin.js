@@ -168,7 +168,11 @@
       saved.hiddenGroups.some(id => !hiddenGroups.has(id));
     dirty = connectionChanged() || otherChanges;
     el('btn-save-connection').textContent = otherChanges ? '保存全部设置' : '保存连接';
-    display('admin-name-warning', el('cfg-name-mode').value === 'remark');
+    const mode = el('cfg-name-mode').value;
+    const warning = mode === 'full_email' ? '公开看板会向所有访客展示账号的完整邮箱，请注意隐私。'
+      : mode === 'remark' ? '公开展示 CPR 账号名称（name）。请先检查是否含私人信息。' : '';
+    el('admin-name-warning').textContent = warning;
+    display('admin-name-warning', !!warning);
     message('admin-save-message', dirty ? '有未保存的更改' : '');
     message('admin-connection-message', serviceUrl.value.trim() !== saved.url && saved.keySet
       ? '更换地址需重新输入密钥。新连接将使用脱敏代号，隐藏分组需重新选择。' : '');

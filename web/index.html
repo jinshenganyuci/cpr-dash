@@ -209,7 +209,7 @@
         <!-- 桌面端：轻盈对齐表头 + 每个账号独立悬浮圆角卡片行（Floating Card-Rows） -->
         <section class="hidden md:block space-y-2.5">
           <div class="overflow-x-auto no-scrollbar -mx-1 px-1 py-1">
-            <div class="min-w-[1032px] space-y-2.5">
+            <div class="min-w-[1080px] space-y-2.5">
               <!-- 对齐表头 -->
               <div class="desktop-grid-cols px-4 xl:px-5 py-1.5 text-xs font-medium select-none" style="color: var(--text-muted);">
                 <div>账号</div>
@@ -258,8 +258,8 @@
         <span class="w-9 h-1 rounded-full" style="background-color: var(--border-strong);"></span>
       </div>
       <div class="px-4 sm:px-5 py-3 sm:py-4 flex items-center justify-between gap-3 shrink-0" style="box-shadow: inset 0 -1px 0 var(--border-hairline);">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
+        <div class="min-w-0 max-h-[40dvh] overflow-y-auto">
+          <div id="drawer-heading" class="flex items-center gap-2">
             <h3 id="drawer-title" class="text-[15px] sm:text-base font-semibold heading-tight truncate">账号详情</h3>
             <span id="drawer-plan-badge" class="max-w-[45%] shrink-0"></span>
           </div>

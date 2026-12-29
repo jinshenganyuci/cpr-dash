@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/mail"
 	"regexp"
 	"slices"
 	"strings"
@@ -40,6 +41,7 @@ func hidden(ids, excluded []string) bool {
 var emailLike = regexp.MustCompile(`[^\s@]+@[^\s@]+`)
 
 func maskEmail(s string) string {
+	s = strings.TrimSpace(s)
 	local, domain, found := strings.Cut(s, "@")
 	if !found || local == "" || strings.ContainsAny(local, " <>\\/\r\n\t") || domain == "" || strings.ContainsAny(domain, "@ <>\\/\r\n") {
 		return ""
@@ -47,6 +49,20 @@ func maskEmail(s string) string {
 	r := []rune(local)
 	return string(r[:min(2, len(r)-1)]) + "***@" + domain
 }
+// Only publish a bare mailbox from CPR's email field. Display names, comments,
+// multiple addresses and credentials must never become the account label.
+func publicEmail(raw, key string) string {
+	email := strings.TrimSpace(raw)
+	if email == "" || key == "" || strings.Contains(email, key) || strings.Count(email, "@") != 1 {
+		return ""
+	}
+	addr, err := mail.ParseAddress(email)
+	if err != nil || addr.Name != "" || addr.Address != email {
+		return ""
+	}
+	return email
+}
+
 func safeName(s, key string) string {
 	if len(key) > 0 && strings.Contains(s, key) {
 		return "已隐藏"
@@ -116,13 +132,18 @@ func (a *app) dashboard(now time.Time) publicView {
 		primary := p.GroupIDs[0]
 		serial[primary]++
 		r.Name = fmt.Sprintf("%s #%d", names[primary], serial[primary])
-		if s.NameMode == "email" {
+		switch s.NameMode {
+		case "full_email":
+			if email := publicEmail(p.Email, s.Key); email != "" {
+				r.Name = email
+			}
+		case "email":
 			if m := maskEmail(p.Email); m != "" && !strings.Contains(m, s.Key) {
 				r.Name = m
 			}
-		} else if s.NameMode == "remark" && strings.TrimSpace(p.Name) != "" {
+		case "remark":
 			lower := strings.ToLower(p.Name)
-			if !strings.Contains(lower, "sk-") && !strings.Contains(lower, "bearer ") && !strings.ContainsAny(p.Name, "\r\n\t") {
+			if strings.TrimSpace(p.Name) != "" && !strings.Contains(lower, "sk-") && !strings.Contains(lower, "bearer ") && !strings.ContainsAny(p.Name, "\r\n\t") {
 				r.Name = safeName(p.Name, s.Key)
 			}
 		}

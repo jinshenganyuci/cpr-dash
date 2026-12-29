@@ -524,7 +524,7 @@
     const visible = accounts;
     const visibleGroups = groups;
     if (!groups.some(g => g.id === state.selectedGroup)) state.selectedGroup = 'all';
-    const modeNames = { code: '脱敏代号', email: '邮箱打码', remark: 'CPR 备注名' };
+    const modeNames = { code: '脱敏代号', email: '邮箱打码', remark: 'CPR 备注名', full_email: '完整邮箱' };
     const modeLabel = modeNames[state.snapshot?.nameMode] || modeNames.code;
     el('active-rule-badge').textContent = modeLabel;
     el('th-forecast').textContent = state.forecastMode === 'weekly' ? '周额度预测' : '月额度预测';
@@ -774,7 +774,7 @@
             <div class="flex items-center gap-2.5 min-w-0">
               ${accountAvatarHtml(grp)}
               <div class="min-w-0">
-                <div class="text-sm font-semibold truncate" style="color: var(--text-primary);">${escape(a.name)}</div>
+                <div class="account-name text-sm font-semibold truncate" title="${escape(a.name)}" style="color: var(--text-primary);">${escape(a.name)}</div>
                 <div class="text-xs mt-0.5 tabular-nums whitespace-nowrap" style="color: var(--text-muted);">${num(a.requestCount,0)} 次请求</div>
               </div>
             </div>
@@ -836,6 +836,7 @@
       const near = a.resetCredits.nearest;
       const fc = a.forecast[fcKey];
       const isWarn = a.status !== 'normal';
+      const stackIdentity = state.snapshot?.nameMode === 'full_email' || a.plan === 'Business Premium';
       const leftAccent = a.status === 'quota_exhausted' || a.status === 'error'
         ? 'border-left: 3px solid #ef4444;'
         : isWarn
@@ -846,10 +847,10 @@
         <div data-account="${escape(a.id)}" role="button" aria-haspopup="dialog" tabindex="0" class="pressable elevated-card rounded-2xl overflow-hidden cursor-pointer" style="${leftAccent}">
           <!-- 主内容区 -->
           <div class="px-3.5 pt-3.5 pb-3 space-y-2.5">
-            <!-- 第一行：账号名 + 套餐胶囊（左） / 状态（右），去掉多余头像框与重复紫标 -->
-            <div class="flex items-center justify-between gap-2">
+            <!-- 长邮箱或套餐占用独立一行，避免挤压分组和时间。 -->
+            <div class="flex items-center justify-between gap-2 ${stackIdentity ? 'stacked-identity' : ''}">
               <div class="flex items-center gap-2 min-w-0">
-                <span class="text-[15px] font-semibold truncate" style="color: var(--text-primary);">${escape(a.name)}</span>
+                <span class="account-name text-[15px] font-semibold truncate" title="${escape(a.name)}" style="color: var(--text-primary);">${escape(a.name)}</span>
                 ${planBadgeHtml(a.plan)}
               </div>
               <span class="primary-info text-xs font-medium shrink-0 whitespace-nowrap" style="color: var(--text-muted);">${escape(grp.name)} · ${clock(a.lastUsedAt,'','ago')}</span>
@@ -934,6 +935,8 @@
     const panel = document.getElementById('detail-drawer');
     panel.setAttribute('data-open', 'false');
     panel.setAttribute('aria-hidden', 'true');
+    el('drawer-title').textContent = '';
+    el('drawer-title').removeAttribute('title');
     document.getElementById('app-stage').setAttribute('data-dimmed', 'false');
   }
 
@@ -946,7 +949,9 @@
     if (!a) return;
     const body = el('drawer-body');
     const scrollTop = body.scrollTop;
-    document.getElementById('drawer-title').textContent = a.name;
+    el('drawer-title').textContent = a.name;
+    el('drawer-title').title = a.name;
+    el('drawer-heading').classList.toggle('full-email', state.snapshot?.nameMode === 'full_email');
     document.getElementById('drawer-plan-badge').innerHTML = planBadgeHtml(a.plan);
     document.getElementById('drawer-subtitle').textContent = `${groupNames(a)} · 并发 ${num(a.usedSlots)}/${countSlots(a.totalSlots)} · ${ago(a.lastUsedAt)}`;
 

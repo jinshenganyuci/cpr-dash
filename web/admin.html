@@ -92,14 +92,15 @@
           </div>
           <div>
             <label for="cfg-name-mode" class="block text-xs font-medium mb-1.5" style="color:var(--text-secondary)">账号名称显示方式</label>
-            <select id="cfg-name-mode"
+            <select id="cfg-name-mode" aria-describedby="admin-name-warning"
               class="w-full min-w-0 px-3 py-2 rounded-xl text-xs font-medium focus:outline-emerald-500 cursor-pointer"
               style="background-color:var(--surface-subtle);box-shadow:0 0 0 1px var(--border-hairline)">
               <option value="code">脱敏代号（如 Pro20x #1 — 推荐）</option>
               <option value="email">邮箱打码（如 al***@pro.demo）</option>
               <option value="remark">CPR 本地备注名（如 主力 Pro-A）</option>
+              <option value="full_email">完整邮箱</option>
             </select>
-            <p id="admin-name-warning" class="hidden mt-2 text-xs leading-relaxed" style="color:#d97706">公开展示 CPR 账号名称（name）。请先检查是否含私人信息。</p>
+            <p id="admin-name-warning" role="status" class="hidden mt-2 text-xs leading-relaxed" style="color:#d97706"></p>
           </div>
         </div>
         <fieldset class="min-w-0">

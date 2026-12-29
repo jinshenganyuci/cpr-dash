@@ -186,7 +186,7 @@ button, a, [role="button"], .seg-btn, .pressable {
   grid-template-columns:
     minmax(144px, 1.25fr)
     minmax(110px, 0.95fr)
-    minmax(106px, 0.88fr)
+    minmax(152px, 0.94fr)
     minmax(210px, 2.15fr)
     minmax(102px, 0.9fr)
     minmax(108px, 0.98fr)
@@ -493,6 +493,15 @@ button, a, [role="button"], .seg-btn, .pressable {
 #drawer-hr-readout, #drawer-subtitle { min-width: 0; }
 #accounts-mobile > [data-account] .plan-badge { max-width: 50%; }
 #accounts-mobile .primary-info { max-width: 47%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#accounts-mobile .stacked-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  row-gap: 4px;
+}
+#accounts-mobile .stacked-identity > div { display: contents; }
+#accounts-mobile .stacked-identity .account-name { grid-column: 1 / -1; }
+#accounts-mobile .stacked-identity .plan-badge { justify-self: start; max-width: 100%; }
+#accounts-mobile .stacked-identity .primary-info { justify-self: end; max-width: 100%; }
 #accounts-mobile .mobile-forecast { overflow: hidden; text-overflow: ellipsis; }
 #accounts-mobile .mobile-data { flex-wrap: wrap; }
 #accounts-mobile .status-chip { min-width: 0; max-width: 100%; }
@@ -504,6 +513,15 @@ button, a, [role="button"], .seg-btn, .pressable {
 #accounts-mobile .mobile-footer > div > span:last-child { min-width: 0; }
 #drawer-plan-badge, .plan-badge { max-width: 100%; }
 #drawer-plan-badge { max-width: 46%; }
+#drawer-heading.full-email { flex-wrap: wrap; row-gap: 4px; }
+#drawer-heading.full-email #drawer-title {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+}
+#drawer-heading.full-email #drawer-plan-badge { max-width: 100%; }
 #drawer-body .recovery-detail { line-height: 1.5; }
 #sonner-toast[data-error="true"] > span:first-child { color: #ef4444 !important; background-color: rgba(239,68,68,.12) !important; }
 #sonner-toast { max-width: calc(100vw - 28px); }

@@ -28,13 +28,14 @@ GROUPS = [
 # Group index, display name, email, plan, state, occupied/capacity, usage,
 # cost, requests, hit percentage, minutes since last use, utilization,
 # credit expiry days, weekly tokens and dollars.
+LONG_EMAIL = "operations+" + "a" * 48 + "@" + "b" * 43 + ".example"
 ROWS = [
     (0, "主力 Pro-A", "alice@pro.demo", "Pro", "normal", 1, 3, 153700000, 112.40, 1184, 95.8, 2, 5, [5, 19], 3100000000, 2187),
     (0, "主力 Pro-B", "beta@pro.demo", "Pro", "rate_limited", 2, 3, 152000000, 214.85, 1492, 94.1, 1, 8, [12], 1900000000, 2866),
-    (0, "主力 Pro-C", "gamma@pro.demo", "Pro", "normal", 0, 3, 110300000, 91.52, 820, 92.5, 9, 4, [3, 24], None, None),
+    (0, "主力 Pro-C", None, "Pro", "normal", 0, 3, 110300000, 91.52, 820, 92.5, 9, 4, [3, 24], None, None),
     (0, "轻量 ProLite", "delta@lite.demo", "ProLite", "normal", 0, 3, 143700000, 71.58, 936, 96.7, 2, 8, [14], 1800000000, 895),
     (1, "常规 Plus-1", "plus@mail.demo", "Plus", "quota_paused", 0, 1, 14000000, 21.77, 312, 91.0, 7, 20, [], 73800000, 109),
-    (2, "高并发车队号", "bill@team.demo", "Business Premium", "normal", 15, 50, 1200000000, 1045.10, 13261, 96.9, 1, 39, [9, 28], 3100000000, 2680),
+    (2, "高并发车队号", LONG_EMAIL, "Business Premium", "normal", 15, 50, 1200000000, 1045.10, 13261, 96.9, 1, 39, [9, 28], 3100000000, 2680),
     (3, "内部测试号", "test@lab.demo", "Pro", "normal", 0, 3, 1100, 0.02, 3, 0, 120, 0, [21], None, None),
 ]
 SUMMARY = dict(total=len(ROWS), normal=5, quotaPaused=1, quotaExhausted=0,

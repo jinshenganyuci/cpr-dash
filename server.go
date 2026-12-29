@@ -95,7 +95,7 @@ func (a *app) connection(w http.ResponseWriter, r *http.Request, testOnly bool) 
 		fail(w, 400, "请勿在标题或服务地址中填写管理密钥")
 		return
 	}
-	if q.Title == "" || utf8.RuneCountInString(q.Title) > 40 || strings.ContainsAny(q.Title, "\r\n") || (q.NameMode != "code" && q.NameMode != "email" && q.NameMode != "remark") {
+	if q.Title == "" || utf8.RuneCountInString(q.Title) > 40 || strings.ContainsAny(q.Title, "\r\n") || (q.NameMode != "code" && q.NameMode != "email" && q.NameMode != "remark" && q.NameMode != "full_email") {
 		fail(w, 400, "请检查标题和账号名称展示方式")
 		return
 	}

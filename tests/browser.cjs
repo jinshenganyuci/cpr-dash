@@ -12,6 +12,7 @@ const errors = [];
 const sizes = [320, 375, 390, 430, 768, 1024, 1280, 1440];
 const desktop = '#accounts-tbody [data-account]';
 const mobile = '#accounts-mobile [data-account]';
+const longEmail = 'operations+' + 'a'.repeat(48) + '@' + 'b'.repeat(43) + '.example';
 const view = width => ({ width, height: width < 768 ? 844 : 960 });
 
 async function newPage(browser, url, width, touch = false) {
@@ -189,7 +190,19 @@ async function drawer(page, account, touch) {
     assert.ok(r.width < width * 0.5 && width - r.x - r.width <= 18 && r.y < 18);
   }
   assert.ok(await page.locator('#drawer-body').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
-  await capture(page, touch ? 'mobile-detail.png' : 'desktop-detail.png', { fullPage: false });
+  const emailDetail = account.name === longEmail;
+  if (emailDetail) {
+    const titleFits = await page.locator('#drawer-title').evaluate(title => {
+      const bounds = title.getBoundingClientRect();
+      const panel = title.closest('[role=dialog]');
+      return title.scrollWidth <= title.clientWidth + 1 && title.scrollHeight <= title.clientHeight + 1 &&
+        panel.scrollWidth <= panel.clientWidth + 1 && bounds.height > parseFloat(getComputedStyle(title).lineHeight) &&
+        bounds.left >= 0 && bounds.right <= document.querySelector('#close-drawer').getBoundingClientRect().left + 1;
+    });
+    assert.ok(titleFits, 'Long email should wrap in the drawer without clipping or overlapping the close button');
+  }
+  const prefix = touch ? 'mobile' : 'desktop';
+  await capture(page, prefix + (emailDetail ? '-email-detail.png' : '-detail.png'), { fullPage: false });
   if (touch) await page.locator('#close-drawer').tap();
   else await page.keyboard.press('Escape');
   await page.locator('#detail-drawer').waitFor({ state: 'hidden' });
@@ -250,6 +263,63 @@ async function settings(page, mode, hidden) {
   assert.equal(await page.locator('#cfg-key').inputValue(), '', 'Never return stored credentials to the form');
 }
 
+async function fullEmailTests(browser, admin, page, restricted) {
+  const mode = admin.locator('#cfg-name-mode');
+  const option = mode.locator('option[value="full_email"]');
+  assert.equal((await option.textContent()).trim(), '完整邮箱');
+  const warning = admin.locator('#admin-name-warning');
+  assert.equal(await warning.isVisible(), false);
+  await mode.selectOption('full_email');
+  await warning.waitFor();
+  const notice = await warning.innerText();
+  for (const word of ['公开', '邮箱', '隐私']) assert.ok(notice.includes(word), 'Missing full email privacy notice');
+  await settings(admin, 'full_email', restricted);
+  assert.equal((await data(admin, '/api/admin/settings')).nameMode, 'full_email');
+  const full = await data(page);
+  assert.equal(full.nameMode, 'full_email');
+  assert.equal(full.accounts.length, 6);
+  assert.ok(full.accounts.some(a => a.name === 'alice@pro.demo'));
+  assert.ok(full.accounts.some(a => a.name === 'Pro20x #3'), 'Account without an email must keep its code');
+  assert.doesNotMatch(JSON.stringify(full), /test@lab\.demo|PRIVATE-|主力 Pro-C/);
+  const account = full.accounts.find(a => a.name === longEmail);
+  assert.ok(account, 'Expected the complete long email from the synthetic upstream');
+  const phone = await newPage(browser, DASH_URL, 390, true);
+  for (const [visitor, touch] of [[page, false], [phone, true]]) {
+    const selector = touch ? mobile : desktop;
+    await openPublic(visitor, selector, full.accounts.length);
+    const card = visitor.locator(selector).filter({ hasText: longEmail });
+    const name = card.locator('.account-name');
+    assert.equal(await name.innerText(), longEmail);
+    if (!touch) await name.hover();
+    assert.equal(await name.getAttribute('title'), longEmail);
+    for (const width of touch ? [320, 390] : [1280, 1440]) {
+      await checkLayout(visitor, width);
+      assert.ok(await name.evaluate(el => {
+        const row = el.closest('[data-account]');
+        return el.clientWidth > 0 && el.scrollWidth > el.clientWidth &&
+          getComputedStyle(el).textOverflow === 'ellipsis' && row.scrollWidth <= row.clientWidth + 1;
+      }), 'Expected a bounded, ellipsized account name at ' + width);
+    }
+    const plan = card.locator('.plan-badge > span');
+    assert.equal(await plan.innerText(), 'Business Premium');
+    assert.ok(await plan.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Long plan clipped');
+    await capture(visitor, touch ? 'mobile-email.png' : 'desktop-email.png');
+    await drawer(visitor, account, touch);
+  }
+
+  // Refresh the existing clients, including their previously opened detail drawers.
+  await settings(admin, 'code', restricted);
+  assert.equal(await warning.isVisible(), false);
+  for (const visitor of [page, phone]) {
+    await visitor.locator('#refresh-button').click();
+    await visitor.waitForFunction(() => document.querySelector('#active-rule-badge').textContent === '脱敏代号');
+    assert.ok(!(await visitor.content()).includes(longEmail), 'Plain email remained in page markup after redaction');
+    assert.ok(!JSON.stringify(await data(visitor)).includes(longEmail));
+  }
+  await phone.context().close();
+  console.log('PASS: full email consent, fallback, hidden accounts, desktop and mobile cards, wrapping, redaction');
+}
+
 async function runFixture(browser) {
   const admin = await newPage(browser, DASH_URL, 1280);
   await admin.goto('/admin');
@@ -285,7 +355,7 @@ async function runFixture(browser) {
     }, null, { polling: 1000, timeout: 90000 });
     const snapshot = await data(publicPage);
     const serialized = JSON.stringify(snapshot);
-    const hiddenValues = [original.url, DASH_PASSWORD, 'alice@pro.demo', 'PRIVATE-NOTE-FIXTURE',
+    const hiddenValues = [original.url, DASH_PASSWORD, 'alice@pro.demo', longEmail, 'PRIVATE-NOTE-FIXTURE',
       'PRIVATE-PROVIDER-', 'PRIVATE-CREDIT-', '主力 Pro-A'];
     assert.ok(hiddenValues.every(value => !serialized.includes(value)), 'Private data in public snapshot');
     await publicTests(browser, snapshot);
@@ -301,12 +371,15 @@ async function runFixture(browser) {
     assert.equal(filtered.accounts.length, 6);
     assert.ok(filtered.accounts.some(a => /\*+@/.test(a.name)), 'Masked email missing');
     assert.ok(!JSON.stringify(filtered).includes('alice@pro.demo'));
+    assert.ok(!JSON.stringify(filtered).includes(longEmail));
     assert.doesNotMatch(await publicPage.locator('#group-tabs').innerText(), /测试/);
+    await fullEmailTests(browser, admin, publicPage, restricted);
     await publicPage.context().close();
     await settings(admin, 'remark', enabled);
     const remarks = await data(admin);
     assert.ok(remarks.accounts.some(row => row.name === '主力 Pro-A'));
     assert.ok(!JSON.stringify(remarks).includes('PRIVATE-NOTE'));
+    assert.ok(!JSON.stringify(remarks).includes(longEmail));
     // Explicit opt-in on the isolated fixture only. Never invoke real upstream credits.
     if (process.env.DASH_CHECK_CREDITS === '1') {
       assert.equal(original.url, 'http://fake:8099', 'Expected the isolated fixture');
