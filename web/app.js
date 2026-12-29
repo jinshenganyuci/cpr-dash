@@ -34,7 +34,17 @@
   const primaryWindow = a => a.windows.at(-1) || { label: '暂无额度窗口', usedPercent: null, resetAt: '' };
   const groupFor = a => getGroup(a.groupIds.includes(state.selectedGroup) ? state.selectedGroup : a.groupIds[0]);
   const groupNames = a => a.groupIds.map(id => getGroup(id).name).join('、') || '未分组';
-  const displayPlan = name => ({ __proto__: null, pro: 'Pro', prolite: 'ProLite', plus: 'Plus', businesspremium: 'Business Premium' })[text(name).toLowerCase().replace(/[\s_-]/g,'')] || text(name) || '未知套餐';
+  const displayPlan = name => ({
+    __proto__: null,
+    promax: 'Pro 500',
+    pro500: 'Pro 500',
+    pro: 'Pro 200',
+    pro200: 'Pro 200',
+    prolite: 'Pro 100',
+    pro100: 'Pro 100',
+    plus: 'Plus',
+    businesspremium: 'Business Premium'
+  })[text(name).toLowerCase().replace(/[\s_-]/g,'')] || text(name) || '未知套餐';
   const parseTime = value => Date.parse(text(value)) || 0;
   const dateString = value => parseTime(value) ? dateFormat.format(parseTime(value)).replaceAll('/', '-') : '时间未知';
 
@@ -205,8 +215,9 @@
 
   function planRank(plan) {
     const p = String(plan || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
-    if (p === 'prolite' || (p.includes('pro') && p.includes('lite'))) return 1;
-    if (p === 'pro' || p.startsWith('pro')) return 0;
+    if (p === 'promax' || p === 'pro500') return -1;
+    if (p === 'prolite' || p === 'pro100' || (p.includes('pro') && p.includes('lite'))) return 1;
+    if (p === 'pro' || p === 'pro200' || p.startsWith('pro')) return 0;
     if (p.includes('business')) return 2;
     if (p.includes('plus')) return 3;
     return 4;
@@ -243,14 +254,22 @@
   }
 
   function planBadgeHtml(plan) {
-    const clsMap = { __proto__: null, 'Pro': 'plan-pro', 'ProLite': 'plan-prolite', 'Plus': 'plan-plus', 'Business Premium': 'plan-biz' };
-    const iconMap = { __proto__: null,
-      'Pro': '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.6 6.6L21 9.5l-5 4.4 1.5 6.6L12 17l-5.5 3.5L8 13.9 3 9.5l6.4-.9L12 2z"/></svg>',
-      'ProLite': '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
+    const clsMap = {
+      __proto__: null,
+      'Pro 500': 'plan-promax',
+      'Pro 200': 'plan-pro',
+      'Pro 100': 'plan-prolite',
+      'Plus': 'plan-plus',
+      'Business Premium': 'plan-biz'
+    };
+    const iconMap = {
+      __proto__: null,
       'Plus': '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>',
       'Business Premium': '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>'
     };
-    return `<span title="${escape(plan)}" class="plan-badge inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap ${clsMap[plan] || 'plan-pro'}">${iconMap[plan] || ''}<span class="truncate">${escape(plan)}</span></span>`;
+    const cls = clsMap[plan] || 'plan-other';
+    const isGold = cls === 'plan-pro' || cls === 'plan-prolite' || cls === 'plan-promax';
+    return `<span title="${escape(plan)}" class="plan-badge inline-flex items-center gap-1 ${isGold ? '' : 'px-2 py-0.5 rounded-md font-semibold'} text-xs whitespace-nowrap ${cls}">${iconMap[plan] || ''}<span class="truncate">${escape(plan)}</span></span>`;
   }
 
   function statusCellHtml(a, inlineMobile = false) {

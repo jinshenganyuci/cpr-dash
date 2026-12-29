@@ -428,15 +428,132 @@ button, a, [role="button"], .seg-btn, .pressable {
 }
 .sonner-toast[data-visible="true"] { opacity: 1; visibility: visible; transform: translateY(0) scale(1); }
 
-/* 徽章与语义芯片 */
-.plan-pro { background: linear-gradient(135deg, rgba(124, 58, 237, 0.14), rgba(99, 102, 241, 0.09)); color: #6d28d9; box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.22); }
-.theme-dark .plan-pro { background: linear-gradient(135deg, rgba(139, 92, 246, 0.24), rgba(99, 102, 241, 0.14)); color: #c4b5fd; box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.28); }
-.plan-prolite { background: linear-gradient(135deg, rgba(168, 85, 247, 0.13), rgba(217, 70, 239, 0.07)); color: #7e22ce; box-shadow: inset 0 0 0 1px rgba(168, 85, 247, 0.22); }
-.theme-dark .plan-prolite { background: linear-gradient(135deg, rgba(192, 132, 252, 0.22), rgba(217, 70, 239, 0.12)); color: #e9d5ff; box-shadow: inset 0 0 0 1px rgba(192, 132, 252, 0.26); }
+/* 徽章与语义芯片（Pro 200 流光金属金卡 / Pro 100 香槟轻金 / Pro 500 和田玉） */
+.plan-pro,
+.plan-prolite,
+.plan-promax {
+  position: relative;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  isolation: isolate;
+}
+
+/* Pro 200：流光金属金卡 */
+.plan-pro {
+  background:
+    radial-gradient(circle at 18% 24%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.72) 18%, rgba(255, 255, 255, 0) 42%),
+    linear-gradient(135deg, #fff9e3 0%, #ffe07f 52%, #e0aa14 100%);
+  border: 1px solid rgba(217, 165, 22, 0.72);
+  box-shadow:
+    0 1px 3px rgba(133, 92, 0, 0.16),
+    0 0 0 1px rgba(255, 255, 255, 0.22) inset,
+    0 0 14px rgba(255, 214, 98, 0.28);
+  color: #6b4b00;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.plan-pro::before {
+  content: "";
+  position: absolute;
+  inset: -5px -8px;
+  border-radius: inherit;
+  background: radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 237, 158, 0.58) 32%, rgba(255, 215, 91, 0) 72%);
+  filter: blur(8px);
+  opacity: 0.72;
+  pointer-events: none;
+  z-index: -1;
+}
+@media (dynamic-range: high) {
+  .plan-pro {
+    background:
+      radial-gradient(circle at 18% 24%, color(display-p3 1 0.99 0.94) 0%, color(display-p3 1 0.97 0.82 / 0.82) 18%, color(display-p3 1 0.95 0.7 / 0) 42%),
+      linear-gradient(135deg, color(display-p3 1 0.98 0.88), color(display-p3 0.99 0.86 0.34), color(display-p3 0.92 0.68 0.05));
+    border-color: color(display-p3 0.9 0.73 0.12 / 0.85);
+    color: color(display-p3 0.43 0.3 0);
+  }
+}
+@supports (color: color(rec2100-linear 1 1 1)) {
+  @media (dynamic-range: high) {
+    .plan-pro {
+      dynamic-range-limit: no-limit;
+      box-shadow:
+        0 1px 4px color(display-p3 0.45 0.28 0 / 0.22),
+        0 0 0 1px color(display-p3 1 0.98 0.86 / 0.3) inset,
+        0 0 14px color(display-p3 1 0.89 0.2 / 0.36),
+        0 0 26px color(rec2100-linear 3.6 2.9 0.7 / 0.45);
+    }
+  }
+}
+.theme-dark .plan-pro {
+  background:
+    radial-gradient(circle at 18% 24%, rgba(255, 229, 138, 0.32) 0%, rgba(255, 214, 98, 0.18) 18%, rgba(255, 214, 98, 0) 44%),
+    linear-gradient(135deg, #4f3d0b 0%, #6e5510 48%, #8f6d10 100%);
+  border-color: rgba(226, 180, 50, 0.72);
+  box-shadow:
+    0 1px 6px rgba(0, 0, 0, 0.32),
+    0 0 0 1px rgba(255, 220, 120, 0.16) inset,
+    0 0 16px rgba(255, 196, 44, 0.22);
+  color: #fff0a8;
+  text-shadow: 0 0 10px rgba(255, 212, 79, 0.22);
+}
+.theme-dark .plan-pro::before {
+  background: radial-gradient(circle at 18% 24%, rgba(255, 229, 138, 0.42) 0%, rgba(255, 197, 66, 0.28) 34%, rgba(255, 187, 0, 0) 74%);
+  opacity: 0.75;
+}
+@media (max-width: 767px) {
+  .plan-pro::before { content: none; }
+}
+
+/* Pro 100：拉丝香槟轻金 */
+.plan-prolite {
+  background:
+    radial-gradient(circle at 20% 24%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(135deg, #fffdf5 0%, #f7ebd0 54%, #e5cfa0 100%);
+  border: 1px solid rgba(196, 162, 92, 0.55);
+  box-shadow:
+    0 1px 2px rgba(120, 92, 36, 0.1),
+    0 0 0 1px rgba(255, 255, 255, 0.45) inset;
+  color: #7c5c1f;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.theme-dark .plan-prolite {
+  background:
+    radial-gradient(circle at 20% 24%, rgba(247, 232, 194, 0.18) 0%, rgba(247, 232, 194, 0) 48%),
+    linear-gradient(135deg, #2d2618 0%, #3d3320 55%, #4f4228 100%);
+  border-color: rgba(212, 182, 118, 0.45);
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.28),
+    0 0 0 1px rgba(247, 232, 194, 0.1) inset;
+  color: #f3dfae;
+  text-shadow: none;
+}
+
+/* Pro 500：和田玉 · 金镶玉 */
+.plan-promax {
+  padding: 1px 10px;
+  border: 2px solid transparent;
+  background:
+    radial-gradient(90% 58% at 36% 0%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.2) 46%, transparent 72%) padding-box,
+    radial-gradient(140% 170% at 50% 40%, #fbfbf3 20%, #e7e8d2 60%, #c3c6a3 100%) padding-box,
+    linear-gradient(180deg, #fbeebf 0%, #e2bf63 34%, #b48a2c 62%, #8d6a1f 80%, #d6b25a 100%) border-box;
+  box-shadow: inset 0 0 0 0.5px rgba(110, 82, 24, 0.34), 0 1px 3px rgba(96, 74, 22, 0.3), 0 0 10px rgba(214, 172, 74, 0.32);
+  color: #33402b;
+  text-shadow: 0 1px 0 rgba(255, 255, 246, 0.7);
+}
+.theme-dark .plan-promax {
+  background:
+    radial-gradient(90% 58% at 36% 0%, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.1) 46%, transparent 72%) padding-box,
+    radial-gradient(140% 170% at 50% 40%, #ecebdd 20%, #d8d8c0 60%, #b6b993 100%) padding-box,
+    linear-gradient(180deg, #efdca0 0%, #cfa94f 34%, #9c7524 62%, #74561a 80%, #c39f4c 100%) border-box;
+  color: #2e3a26;
+}
+
 .plan-plus { background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(56, 189, 248, 0.08)); color: #0369a1; box-shadow: inset 0 0 0 1px rgba(14, 165, 233, 0.24); }
 .theme-dark .plan-plus { background: linear-gradient(135deg, rgba(14, 165, 233, 0.24), rgba(56, 189, 248, 0.12)); color: #7dd3fc; box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.3); }
 .plan-biz { background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(234, 88, 12, 0.09)); color: #b45309; box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.3); }
 .theme-dark .plan-biz { background: linear-gradient(135deg, rgba(245, 158, 11, 0.26), rgba(234, 88, 12, 0.14)); color: #fcd34d; box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.32); }
+.plan-other { background: var(--surface-subtle); color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--border-hairline); }
 
 .credit-ticket { background: linear-gradient(135deg, rgba(16, 185, 129, 0.13), rgba(5, 150, 105, 0.06)); color: #047857; box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.24); }
 .theme-dark .credit-ticket { background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(5, 150, 105, 0.1)); color: #6ee7b7; box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.28); }

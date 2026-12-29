@@ -156,8 +156,9 @@ async function filters(page, snapshot) {
   const defaultIds = await rows.evaluateAll(rs => rs.map(r => r.dataset.account));
   const tier = plan => {
     const p = String(plan || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
-    if (p === 'prolite' || (p.includes('pro') && p.includes('lite'))) return 1;
-    if (p === 'pro' || p.startsWith('pro')) return 0;
+    if (p === 'promax' || p === 'pro500') return -1;
+    if (p === 'prolite' || p === 'pro100' || (p.includes('pro') && p.includes('lite'))) return 1;
+    if (p === 'pro' || p === 'pro200' || p.startsWith('pro')) return 0;
     if (p.includes('business')) return 2;
     if (p.includes('plus')) return 3;
     return 4;
