@@ -1,0 +1,46 @@
+# Local environment and runtime data
+.env
+.env.*
+!.env.example
+*.env
+.npmrc
+data/
+secrets/
+*.key
+*.pem
+*.p12
+*.bin
+*.sqlite*
+*.db
+*.db-*
+compose.override.*
+docker-compose.override.*
+
+# Dependencies, generated styles and build outputs
+node_modules/
+web/tailwind.css
+/cprdash
+/dash
+/build/
+/dist/
+/coverage/
+*.test
+*.out
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+__pycache__/
+*.py[cod]
+.venv/
+playwright-report/
+test-results/
+
+# Editor, temporary and log files
+*.tmp
+*.bak
+*.swp
+*.log
+.DS_Store
+.idea/
+.vscode/

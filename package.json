@@ -1,0 +1,1 @@
+{"name":"cpr-dash-assets","private":true,"scripts":{"build":"tailwindcss -i ./tailwind.css -o ./web/tailwind.css --minify"},"devDependencies":{"tailwindcss":"3.4.17"}}

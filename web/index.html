@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" id="meta-theme-color" content="#f4f5f8" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>CPR 账号池全景看板</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='10'%20fill='%23059669'/%3E%3Cg%20stroke='white'%20stroke-width='2'%20fill='none'%3E%3Crect%20x='7'%20y='7'%20width='7'%20height='7'%20rx='2'/%3E%3Crect%20x='18'%20y='7'%20width='7'%20height='7'%20rx='2'/%3E%3Crect%20x='18'%20y='18'%20width='7'%20height='7'%20rx='2'/%3E%3Crect%20x='7'%20y='18'%20width='7'%20height='7'%20rx='2'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/tailwind.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+  <script src="/admin.js" defer></script>
+</head>
+<body>
+  <div id="app" class="app-canvas theme-light">
+    <div id="app-stage" class="app-stage" data-dimmed="false">
+      <!-- ==================== 顶部半透明磨砂栏（手机端零截断） ==================== -->
+      <header class="sticky top-0 z-30 glass-header">
+        <div class="max-w-[1400px] mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <!-- 左侧 Logo + 完整标题（手机端用短标“CPR 池”，桌面端“CPR 账号池全景”，绝不截断成 CP...） -->
+          <div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0"
+                 style="background: linear-gradient(145deg, #10b981 0%, #059669 58%, #047857 100%); box-shadow: 0 4px 12px -2px rgba(16,185,129,0.45), inset 0 1px 0 rgba(255,255,255,0.35); color: #fff;">
+              <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="2"/>
+                <rect x="14" y="3" width="7" height="7" rx="2"/>
+                <rect x="14" y="14" width="7" height="7" rx="2"/>
+                <rect x="3" y="14" width="7" height="7" rx="2"/>
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h1 id="site-title" class="truncate hidden sm:block text-base font-semibold heading-tight whitespace-nowrap">CPR 账号池全景</h1>
+                <h1 id="site-title-mobile" class="truncate sm:hidden text-[15px] font-semibold heading-tight whitespace-nowrap">CPR 号池</h1>
+                <span id="pool-badge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap"
+                      style="background: rgba(16, 185, 129, 0.11); color: #059669; box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.2);">
+                  <span class="live-beacon"></span>
+                  <span id="pool-state">读取中</span>
+                </span>
+              </div>
+              <p class="hidden md:flex items-center gap-2 text-xs mt-0.5 truncate" style="color: var(--text-muted);" id="sync-status-line">
+                <span>正在读取看板缓存…</span>
+                <span class="opacity-40">/</span>
+                <span></span>
+              </p>
+            </div>
+          </div>
+
+          <!-- 右侧按钮组 -->
+          <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div class="seg-control" id="view-seg">
+              <div class="seg-thumb" id="view-seg-thumb"></div>
+              <button class="seg-btn" id="nav-public" data-active="true">
+                <span class="hidden sm:inline">公开看板</span><span class="sm:hidden">看板</span>
+              </button>
+              <button class="seg-btn" id="nav-admin" data-active="false">
+                <span class="hidden sm:inline">管理设置</span><span class="sm:hidden">设置</span>
+              </button>
+            </div>
+
+            <button id="refresh-button" title="刷新最新缓存"
+              class="pressable btn-surface inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 rounded-[10px] text-xs font-medium shrink-0"
+              style="background-color: var(--surface-elevated); box-shadow: var(--shadow-pill); color: var(--text-secondary);">
+              <svg id="refresh-icon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>
+              </svg>
+              <span class="hidden sm:inline">刷新</span>
+            </button>
+
+            <button id="theme-toggle-btn" title="切换浅色 / 深色外观"
+              class="pressable btn-surface w-8 h-8 sm:w-auto sm:h-auto sm:p-2 inline-flex items-center justify-center rounded-[10px] shrink-0"
+              style="background-color: var(--surface-elevated); box-shadow: var(--shadow-pill); color: var(--text-secondary);">
+              <svg id="theme-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <noscript><p class="text-center p-6">请启用 JavaScript 以查看账号池。</p></noscript>
+      <!-- ==================== 视图一：公开看板 ==================== -->
+      <main id="view-public" class="hidden max-w-[1400px] mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-3.5 sm:space-y-4">
+        <div id="public-status" role="status" hidden class="elevated-card rounded-2xl px-4 py-3 text-xs font-medium"></div>
+        <!-- 5 张 KPI 卡片（手机端 2×2 + 1 全宽，零折行！） -->
+        <section class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3.5" id="kpi-grid"></section>
+
+        <!-- 24h 网关健康与流量融合卡片（手机端 24 根宽圆角小时柱，零溢出！） -->
+        <section class="elevated-card rounded-2xl p-3.5 sm:px-5 sm:py-4 space-y-3 relative overflow-hidden">
+          <!-- 标题 + 切换滑块 -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="chart-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0" style="box-shadow: 0 0 8px rgba(16,185,129,0.55);"></span>
+              <h2 class="text-[13px] sm:text-sm font-semibold heading-tight whitespace-nowrap" id="chart-card-title">今日网关健康</h2>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums whitespace-nowrap"
+                    style="background: rgba(16,185,129,0.12); color: #059669; box-shadow: inset 0 0 0 1px rgba(16,185,129,0.22);">
+                <span id="health-pct">—</span>
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2.5 shrink-0">
+              <!-- 桌面端单行遥测微条 -->
+              <div class="hidden xl:inline-flex items-center gap-3 px-3 py-1.5 rounded-[10px] text-xs tabular-nums"
+                   style="background-color: var(--surface-subtle); box-shadow: inset 0 0 0 1px var(--border-hairline);">
+                <span><span style="color:var(--text-muted);">RPM</span> <strong><span data-metric="rpm">—</span></strong> <span style="color:#6366f1;" class="font-semibold">峰值<span data-metric="peak">—</span></span></span>
+                <span class="opacity-25">|</span>
+                <span><span style="color:var(--text-muted);">首字</span> <strong><span data-metric="ttft">—</span></strong></span>
+                <span class="opacity-25">|</span>
+                <span><span style="color:var(--text-muted);">速度</span> <strong><span data-metric="speed">—</span></strong></span>
+                <span class="opacity-25">|</span>
+                <span><span style="color:var(--text-muted);">缓存</span> <strong style="color:#059669;"><span data-metric="cache">—</span></strong></span>
+              </div>
+
+              <div class="seg-control" id="chart-seg">
+                <div class="seg-thumb" id="chart-seg-thumb"></div>
+                <button class="seg-btn" id="chart-health" data-active="true">健康度</button>
+                <button class="seg-btn" id="chart-traffic" data-active="false">流量趋势</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 手机/平板端整齐 2×2 实时体验指标（绝无孤立竖线！） -->
+          <div class="xl:hidden grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
+            <div class="px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-1" style="background-color: var(--surface-subtle);">
+              <span style="color: var(--text-muted);">RPM</span>
+              <span class="font-semibold whitespace-nowrap"><span data-metric="rpm">—</span> <span style="color:#6366f1;">/ <span data-metric="peak">—</span></span></span>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-1" style="background-color: var(--surface-subtle);">
+              <span style="color: var(--text-muted);">首字</span>
+              <span class="font-semibold whitespace-nowrap"><span data-metric="ttft">—</span></span>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-1" style="background-color: var(--surface-subtle);">
+              <span style="color: var(--text-muted);">速度</span>
+              <span class="font-semibold whitespace-nowrap"><span data-metric="speed">—</span></span>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-1" style="background-color: var(--surface-subtle);">
+              <span style="color: var(--text-muted);">缓存</span>
+              <span class="font-semibold whitespace-nowrap" style="color:#059669;"><span data-metric="cache">—</span></span>
+            </div>
+          </div>
+
+          <!-- 视图 A：健康时间线（手机 24 小时宽圆角柱 / 桌面 96 刻细柱，严格 100% 宽度不溢出） -->
+          <div id="chart-panel-health" class="space-y-2">
+            <div class="relative pt-1 w-full">
+              <div id="tl-tooltip" class="float-tooltip" data-open="false" data-instant="false"></div>
+              <div id="timeline-bars" class="w-full flex items-end gap-[3px] md:gap-[2.5px] h-6 md:h-7 select-none"></div>
+            </div>
+            <div class="flex items-center justify-between text-xs tabular-nums" style="color: var(--text-muted);">
+              <span>00:00</span>
+              <span>06:00</span>
+              <span>12:00</span>
+              <span>18:00</span>
+              <span>24:00</span>
+            </div>
+          </div>
+
+          <!-- 视图 B：今日流量趋势 SVG -->
+          <div id="chart-panel-traffic" class="hidden space-y-2">
+            <p id="traffic-empty" hidden class="text-center text-xs py-8" style="color:var(--text-muted)">暂无可展示的流量</p>
+            <div class="relative w-full" id="traffic-chart-wrap">
+              <div id="tr-tooltip" class="float-tooltip" data-open="false" data-instant="false"></div>
+              <svg id="traffic-svg" class="w-full h-[96px] sm:h-[108px] block select-none overflow-visible" preserveAspectRatio="none"></svg>
+            </div>
+            <div class="flex items-center justify-between text-xs tabular-nums" style="color: var(--text-muted);">
+              <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 筛选与工具条（手机端无丑陋滚条，搜索单独一行、下面左右并排预测切换与排序） -->
+        <section class="elevated-card rounded-2xl p-3 space-y-2.5 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-3">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="group-tabs"></div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+            <div class="relative w-full sm:w-52">
+              <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style="color: var(--text-muted);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+              </svg>
+              <input id="search-input" aria-label="搜索账号、套餐或分组" type="text" placeholder="搜索账号、套餐或分组..."
+                class="w-full pl-8 pr-3 py-1.5 rounded-[10px] text-xs outline-none focus:ring-2 focus:ring-emerald-500/35"
+                style="background-color: var(--surface-subtle); box-shadow: inset 0 1px 2px rgba(15,23,42,0.06), 0 0 0 1px var(--border-hairline); color: var(--text-primary);" />
+            </div>
+
+            <div class="flex items-center justify-between sm:justify-end gap-2">
+              <div class="seg-control shrink-0" id="fc-seg">
+                <div class="seg-thumb" id="fc-seg-thumb"></div>
+                <button class="seg-btn" id="fc-weekly" data-active="true">周预测</button>
+                <button class="seg-btn" id="fc-monthly" data-active="false">月预测</button>
+              </div>
+
+              <select id="sort-select" aria-label="账号排序方式"
+                class="pressable flex-1 sm:flex-none min-w-0 px-2.5 py-1.5 rounded-[10px] text-xs font-medium outline-none cursor-pointer"
+                style="background-color: var(--surface-subtle); box-shadow: 0 0 0 1px var(--border-hairline); color: var(--text-primary);">
+                <option value="default">按分组排列</option>
+                <option value="cost_desc">已用 $ 高→低</option>
+                <option value="usage_desc">使用率 高→低</option>
+                <option value="usage_asc">使用率 低→高</option>
+                <option value="slots_desc">并发 高→低</option>
+                <option value="credits_desc">重置卡 多→少</option>
+                <option value="forecast_desc">预测 高→低</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- 桌面端：轻盈对齐表头 + 每个账号独立悬浮圆角卡片行（Floating Card-Rows） -->
+        <section class="hidden md:block space-y-2.5">
+          <div class="overflow-x-auto no-scrollbar -mx-1 px-1 py-1">
+            <div class="min-w-[1032px] space-y-2.5">
+              <!-- 对齐表头 -->
+              <div class="desktop-grid-cols px-4 xl:px-5 py-1.5 text-xs font-medium select-none" style="color: var(--text-muted);">
+                <div>账号</div>
+                <div>状态与恢复</div>
+                <div>订阅</div>
+                <div>本周期用量（Token / $）与并发</div>
+                <div>重置卡</div>
+                <div id="th-forecast">周额度预测</div>
+                <div>分组</div>
+                <div class="text-right">最后使用</div>
+              </div>
+
+              <!-- 独立圆角账号卡片列表 -->
+              <div id="accounts-tbody" class="space-y-2.5"></div>
+            </div>
+          </div>
+
+          <!-- 底部元信息 -->
+          <div class="px-2 pt-0.5 flex flex-wrap items-center justify-between gap-2 text-xs" style="color: var(--text-muted);">
+            <div class="flex items-center gap-2">
+              <span id="table-footer-left" class="font-medium" style="color: var(--text-secondary);"></span>
+              <span class="opacity-40">·</span>
+              <span id="active-rule-badge">脱敏代号</span>
+            </div>
+            <div>点击任意账号卡片查看 24h 活跃柱图、重置卡与受限模型详情</div>
+          </div>
+        </section>
+
+        <!-- 手机端独立悬浮卡片列表（每张账号独立成卡，露出 12px 灰底间隔，一眼分明） -->
+        <section class="md:hidden space-y-3">
+          <div id="accounts-mobile" class="space-y-3"></div>
+          <div class="px-1 pt-0.5 flex items-center justify-between text-xs" style="color: var(--text-muted);">
+            <span id="mobile-footer-left"></span>
+            <span>点击卡片查看详情</span>
+          </div>
+        </section>
+      </main>
+
+      <!--ADMIN-->
+    </div>
+
+    <!-- ==================== 桌面端右侧抽屉 / 手机端紧凑底部 Sheet ==================== -->
+    <div id="drawer-scrim" class="drawer-scrim" data-open="false"></div>
+    <aside role="dialog" aria-modal="true" aria-labelledby="drawer-title" id="detail-drawer" class="drawer-panel" data-open="false" aria-hidden="true">
+      <div class="sm:hidden flex justify-center pt-2 pb-0.5 shrink-0">
+        <span class="w-9 h-1 rounded-full" style="background-color: var(--border-strong);"></span>
+      </div>
+      <div class="px-4 sm:px-5 py-3 sm:py-4 flex items-center justify-between gap-3 shrink-0" style="box-shadow: inset 0 -1px 0 var(--border-hairline);">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h3 id="drawer-title" class="text-[15px] sm:text-base font-semibold heading-tight truncate">账号详情</h3>
+            <span id="drawer-plan-badge" class="max-w-[45%] shrink-0"></span>
+          </div>
+          <p id="drawer-subtitle" class="text-xs mt-0.5 truncate" style="color: var(--text-muted);"></p>
+        </div>
+        <button id="close-drawer" aria-label="关闭抽屉"
+          class="pressable btn-surface w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+          style="background-color: var(--surface-subtle); color: var(--text-secondary);">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="drawer-body" class="flex-1 overflow-y-auto px-4 py-3.5 sm:p-5 space-y-3.5 sm:space-y-4 drawer-scroll"></div>
+    </aside>
+
+    <!-- ==================== Sonner 风格 Toast ==================== -->
+    <div id="sonner-toast" class="sonner-toast" data-visible="false" role="status">
+      <span class="w-5 h-5 rounded-full flex items-center justify-center shrink-0" style="background: rgba(16,185,129,0.16); color: #059669;">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg>
+      </span>
+      <span id="toast-text"></span>
+    </div>
+  </div>
+
+</body>
+</html>

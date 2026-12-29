@@ -1,0 +1,17 @@
+*
+!Dockerfile
+!LICENSE
+!go.mod
+!*.go
+*_test.go
+!package.json
+!package-lock.json
+!tailwind.config.js
+!tailwind.css
+!web/
+web/**
+!web/index.html
+!web/admin.html
+!web/app.js
+!web/admin.js
+!web/styles.css
