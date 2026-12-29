@@ -259,17 +259,12 @@
       'Pro 500': 'plan-promax',
       'Pro 200': 'plan-pro',
       'Pro 100': 'plan-prolite',
-      'Plus': 'plan-plus',
-      'Business Premium': 'plan-biz'
-    };
-    const iconMap = {
-      __proto__: null,
-      'Plus': '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>',
-      'Business Premium': '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>'
+      'Business Premium': 'plan-biz',
+      'Plus': 'plan-plus'
     };
     const cls = clsMap[plan] || 'plan-other';
-    const isGold = cls === 'plan-pro' || cls === 'plan-prolite' || cls === 'plan-promax';
-    return `<span title="${escape(plan)}" class="plan-badge inline-flex items-center gap-1 ${isGold ? '' : 'px-2 py-0.5 rounded-md font-semibold'} text-xs whitespace-nowrap ${cls}">${iconMap[plan] || ''}<span class="truncate">${escape(plan)}</span></span>`;
+    const isMetallic = cls !== 'plan-other';
+    return `<span title="${escape(plan)}" class="plan-badge inline-flex items-center gap-1 ${isMetallic ? '' : 'px-2 py-0.5 rounded-md font-semibold'} text-xs whitespace-nowrap ${cls}"><span class="truncate">${escape(plan)}</span></span>`;
   }
 
   function statusCellHtml(a, inlineMobile = false) {

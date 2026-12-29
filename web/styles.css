@@ -428,10 +428,12 @@ button, a, [role="button"], .seg-btn, .pressable {
 }
 .sonner-toast[data-visible="true"] { opacity: 1; visibility: visible; transform: translateY(0) scale(1); }
 
-/* 徽章与语义芯片（Pro 200 流光金属金卡 / Pro 100 香槟轻金 / Pro 500 和田玉） */
+/* 徽章与语义芯片（全系四档圆角金属标：Pro 200 鎏金 / Pro 100 香槟 / Business 黑金 / Plus 冰蓝） */
 .plan-pro,
 .plan-prolite,
-.plan-promax {
+.plan-promax,
+.plan-biz,
+.plan-plus {
   position: relative;
   border-radius: 999px;
   padding: 2px 10px;
@@ -549,10 +551,57 @@ button, a, [role="button"], .seg-btn, .pressable {
   color: #2e3a26;
 }
 
-.plan-plus { background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(56, 189, 248, 0.08)); color: #0369a1; box-shadow: inset 0 0 0 1px rgba(14, 165, 233, 0.24); }
-.theme-dark .plan-plus { background: linear-gradient(135deg, rgba(14, 165, 233, 0.24), rgba(56, 189, 248, 0.12)); color: #7dd3fc; box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.3); }
-.plan-biz { background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(234, 88, 12, 0.09)); color: #b45309; box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.3); }
-.theme-dark .plan-biz { background: linear-gradient(135deg, rgba(245, 158, 11, 0.26), rgba(234, 88, 12, 0.14)); color: #fcd34d; box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.32); }
+/* Business Premium：黑金尊享（与 Pro 200 黄金卡同级双旗舰） */
+.plan-biz {
+  background:
+    radial-gradient(circle at 16% 22%, rgba(255, 224, 127, 0.26) 0%, rgba(255, 214, 98, 0.08) 22%, rgba(255, 214, 98, 0) 48%),
+    linear-gradient(135deg, #272219 0%, #17140f 54%, #0b0a08 100%);
+  border: 1px solid rgba(226, 180, 50, 0.72);
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.28),
+    0 0 0 1px rgba(255, 224, 127, 0.16) inset,
+    0 0 12px rgba(224, 170, 20, 0.22);
+  color: #fde68a;
+  text-shadow: 0 0 8px rgba(251, 191, 36, 0.28);
+}
+.theme-dark .plan-biz {
+  background:
+    radial-gradient(circle at 16% 22%, rgba(255, 224, 127, 0.28) 0%, rgba(255, 214, 98, 0.08) 24%, rgba(255, 214, 98, 0) 50%),
+    linear-gradient(135deg, #2a2418 0%, #19150e 54%, #0e0c09 100%);
+  border-color: rgba(234, 190, 68, 0.74);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.48),
+    0 0 0 1px rgba(255, 224, 127, 0.18) inset,
+    0 0 14px rgba(234, 179, 8, 0.22);
+  color: #fef08a;
+  text-shadow: 0 0 8px rgba(251, 191, 36, 0.28);
+}
+
+/* Plus：冰川蓝铂 */
+.plan-plus {
+  background:
+    radial-gradient(circle at 18% 24%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.65) 18%, rgba(255, 255, 255, 0) 44%),
+    linear-gradient(135deg, #f2f9ff 0%, #cce7ff 52%, #8ac5fa 100%);
+  border: 1px solid rgba(56, 152, 236, 0.56);
+  box-shadow:
+    0 1px 3px rgba(14, 92, 158, 0.14),
+    0 0 0 1px rgba(255, 255, 255, 0.45) inset,
+    0 0 12px rgba(96, 185, 255, 0.22);
+  color: #0c4a6e;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.theme-dark .plan-plus {
+  background:
+    radial-gradient(circle at 18% 24%, rgba(186, 230, 253, 0.28) 0%, rgba(125, 211, 252, 0.12) 20%, rgba(125, 211, 252, 0) 46%),
+    linear-gradient(135deg, #0f2438 0%, #163754 50%, #1f4f78 100%);
+  border-color: rgba(96, 185, 255, 0.55);
+  box-shadow:
+    0 1px 6px rgba(0, 0, 0, 0.34),
+    0 0 0 1px rgba(186, 230, 253, 0.14) inset,
+    0 0 14px rgba(56, 189, 248, 0.2);
+  color: #bae6fd;
+  text-shadow: 0 0 8px rgba(56, 189, 248, 0.22);
+}
 .plan-other { background: var(--surface-subtle); color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--border-hairline); }
 
 .credit-ticket { background: linear-gradient(135deg, rgba(16, 185, 129, 0.13), rgba(5, 150, 105, 0.06)); color: #047857; box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.24); }
