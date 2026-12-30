@@ -777,6 +777,17 @@
       return sortBy === 'usage_asc' ? x - y : y - x;
     });
     const emptyMessage = visible.length ? '未找到匹配的账号' : '暂无公开账号';
+    const desktopSection = el('desktop-accounts-section');
+    if (desktopSection) {
+      let maxGroupPx = 104;
+      for (const a of list) {
+        const name = groupFor(a).name || '';
+        let w = 38;
+        for (const ch of name) w += ch.charCodeAt(0) > 127 ? 12.5 : 7.5;
+        if (w > maxGroupPx) maxGroupPx = Math.ceil(w);
+      }
+      desktopSection.style.setProperty('--group-col-min', `${Math.min(184, maxGroupPx)}px`);
+    }
     // 桌面端独立悬浮圆角卡片行（每条账号分开独立圆角展示 + 左侧状态/分组微色条）
     const tbody = document.getElementById('accounts-tbody');
     if (!list.length) {
