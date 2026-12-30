@@ -159,9 +159,10 @@ async function filters(page, snapshot) {
     if (p === 'promax' || p === 'pro500') return -1;
     if (p === 'prolite' || p === 'pro100' || (p.includes('pro') && p.includes('lite'))) return 1;
     if (p === 'pro' || p === 'pro200' || p.startsWith('pro')) return 0;
-    if (p.includes('business')) return 2;
-    if (p.includes('plus')) return 3;
-    return 4;
+    if (p.includes('business') && p.includes('premium')) return 2;
+    if (p.includes('business') || p === 'team') return 3;
+    if (p.includes('plus')) return 4;
+    return 5;
   };
   const defaultRanks = defaultIds.map(id => {
     const a = byID.get(id);

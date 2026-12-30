@@ -42,8 +42,11 @@
     pro200: 'Pro 200',
     prolite: 'Pro 100',
     pro100: 'Pro 100',
-    plus: 'Plus',
-    businesspremium: 'Business Premium'
+    businesspremium: 'Business Premium',
+    selfservebusinessprolite: 'Business Premium',
+    business: 'Business',
+    team: 'Team',
+    plus: 'Plus'
   })[text(name).toLowerCase().replace(/[\s_-]/g,'')] || text(name) || '未知套餐';
   const parseTime = value => Date.parse(text(value)) || 0;
   const dateString = value => parseTime(value) ? dateFormat.format(parseTime(value)).replaceAll('/', '-') : '时间未知';
@@ -218,9 +221,10 @@
     if (p === 'promax' || p === 'pro500') return -1;
     if (p === 'prolite' || p === 'pro100' || (p.includes('pro') && p.includes('lite'))) return 1;
     if (p === 'pro' || p === 'pro200' || p.startsWith('pro')) return 0;
-    if (p.includes('business')) return 2;
-    if (p.includes('plus')) return 3;
-    return 4;
+    if (p.includes('business') && p.includes('premium')) return 2;
+    if (p.includes('business') || p === 'team') return 3;
+    if (p.includes('plus')) return 4;
+    return 5;
   }
 
   function compareDefaultAccounts(a, b) {
@@ -260,6 +264,8 @@
       'Pro 200': 'plan-pro',
       'Pro 100': 'plan-prolite',
       'Business Premium': 'plan-biz',
+      'Business': 'plan-biz-std',
+      'Team': 'plan-biz-std',
       'Plus': 'plan-plus'
     };
     const cls = clsMap[plan] || 'plan-other';
@@ -538,18 +544,96 @@
     if (overflow > 0) tip.style.bottom = Math.max(0, parseFloat(getComputedStyle(tip).bottom) - overflow) + 'px';
   }
 
-  function extraWindow(a) {
-    if (a.windows.length < 2) return '';
-    const w = a.windows.slice(0,-1).find(w => /5\s*(h|小时)/i.test(w.label)) ?? a.windows[0];
-    const label = /5\s*(h|小时)/i.test(w.label) ? '5h 窗口' : w.label;
-    return `<div class="flex items-center gap-2 pt-0.5 text-xs tabular-nums" style="color: var(--text-muted);">
-      <span class="truncate">${label}</span>
-      <div class="flex-1 h-1 rounded-full meter-track overflow-hidden max-w-[90px]">
-        <div class="h-full rounded-full" style="width:${clampPct(w.usedPercent)}%; background:${meterGradient(w.usedPercent)};"></div>
+  function splitQuotaWindows(a) {
+    if (a.windows.length < 2) return null;
+    const main = primaryWindow(a);
+    const short = a.windows.slice(0, -1).find(w => /5\s*(h|小时)/i.test(w.label)) ?? a.windows[0];
+    const shortLabel = /5\s*(h|小时)/i.test(short.label) ? '5h 额度' : short.label;
+    return [
+      { label: shortLabel, w: short },
+      { label: main.label, w: main }
+    ];
+  }
+
+  function renderSplitWindowsHtml(pair) {
+    return `<div class="space-y-2 pt-0.5">${pair.map(({ label, w }) => `
+      <div class="space-y-1">
+        <div class="flex items-center justify-between gap-2 text-xs tabular-nums">
+          <span class="truncate" style="color: var(--text-muted);"><strong class="font-medium" style="color: var(--text-secondary);">${label}</strong>${w.resetAt ? ' · ' + clock(w.resetAt, '重置') : ''}</span>
+          <span class="font-semibold shrink-0" style="color:${meterTextColor(w.usedPercent)};">${percent(w.usedPercent)}</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full meter-track overflow-hidden">
+          <div class="h-full rounded-full meter-fill" style="width:${clampPct(w.usedPercent)}%; background:${meterGradient(w.usedPercent)};"></div>
+        </div>
+      </div>`).join('')}</div>`;
+  }
+
+  function desktopQuotaCellHtml(a, pw) {
+    const pair = splitQuotaWindows(a);
+    if (pair) {
+      return `
+        <div class="mobile-data flex items-center justify-between gap-2 text-xs tabular-nums">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="font-semibold text-[13px] whitespace-nowrap" style="color: var(--text-primary);">${a.tokensDisplay} <span class="font-normal text-xs" style="color: var(--text-muted);">Tok</span></span>
+            <span class="px-1.5 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap cost-chip">${formatUsdExact(a.costUsd)}</span>
+          </div>
+          ${concurrencyVisualHtml(a.usedSlots, a.totalSlots)}
+        </div>
+        ${renderSplitWindowsHtml(pair)}`;
+    }
+    return `
+      <div class="mobile-data flex items-center justify-between gap-2 text-xs tabular-nums">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="font-semibold text-[13px] whitespace-nowrap" style="color: var(--text-primary);">${a.tokensDisplay} <span class="font-normal text-xs" style="color: var(--text-muted);">Tok</span></span>
+          <span class="px-1.5 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap cost-chip">${formatUsdExact(a.costUsd)}</span>
+        </div>
+        <span class="font-semibold shrink-0" style="color:${meterTextColor(pw.usedPercent)};">${percent(pw.usedPercent)}</span>
       </div>
-      <span class="font-semibold" style="color:${meterTextColor(w.usedPercent)};">${percent(w.usedPercent)}</span>
-      ${w.resetAt ? clock(w.resetAt, '重置') : ''}
-    </div>`;
+      <div class="w-full h-2 rounded-full meter-track overflow-hidden">
+        <div class="h-full rounded-full meter-fill" style="width:${clampPct(pw.usedPercent)}%; background:${meterGradient(pw.usedPercent)};"></div>
+      </div>
+      <div class="flex items-center justify-between gap-2 text-xs" style="color: var(--text-muted);">
+        <span class="truncate">${pw.label}${pw.resetAt ? ' · ' + clock(pw.resetAt, '重置') : ''}</span>
+        ${concurrencyVisualHtml(a.usedSlots, a.totalSlots)}
+      </div>`;
+  }
+
+  function mobileQuotaBlockHtml(a, pw) {
+    const pair = splitQuotaWindows(a);
+    if (pair) {
+      return `
+        <div class="mobile-data flex items-center justify-between gap-2 text-xs tabular-nums">
+          <div class="flex items-baseline gap-1.5 min-w-0">
+            <span class="text-[13px] font-semibold whitespace-nowrap" style="color: var(--text-primary);">${a.tokensDisplay}</span>
+            <span class="opacity-35">·</span>
+            <span class="font-semibold whitespace-nowrap" style="color: var(--text-secondary);">${formatUsdExact(a.costUsd)}</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            ${concurrencyVisualHtml(a.usedSlots, a.totalSlots)}
+            <span class="whitespace-nowrap" style="color:var(--text-muted)">${num(a.requestCount,0)}次</span>
+          </div>
+        </div>
+        ${renderSplitWindowsHtml(pair)}`;
+    }
+    return `
+      <div class="mobile-data flex items-center justify-between gap-2 text-xs tabular-nums">
+        <div class="flex items-baseline gap-1.5 min-w-0">
+          <span class="text-[13px] font-semibold whitespace-nowrap" style="color: var(--text-primary);">${a.tokensDisplay}</span>
+          <span class="opacity-35">·</span>
+          <span class="font-semibold whitespace-nowrap" style="color: var(--text-secondary);">${formatUsdExact(a.costUsd)}</span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          ${concurrencyVisualHtml(a.usedSlots, a.totalSlots)}
+          <span class="font-bold" style="color:${meterTextColor(pw.usedPercent)};">${percent(pw.usedPercent)}</span>
+        </div>
+      </div>
+      <div class="w-full h-1.5 rounded-full meter-track overflow-hidden">
+        <div class="h-full rounded-full meter-fill" style="width:${clampPct(pw.usedPercent)}%; background:${meterGradient(pw.usedPercent)};"></div>
+      </div>
+      <div class="text-xs flex items-center gap-2 justify-between" style="color:var(--text-muted)">
+        <span class="truncate">${pw.label}${pw.resetAt ? ' · ' + clock(pw.resetAt,'重置') : ''}</span>
+        <span class="whitespace-nowrap tabular-nums">${num(a.requestCount,0)} 次请求</span>
+      </div>`;
   }
 
   function slotsFor(scope, key) {
@@ -844,23 +928,9 @@
             <!-- 列 3：订阅 -->
             <div class="min-w-0">${planBadgeHtml(a.plan)}</div>
 
-            <!-- 列 4：用量与实时并发 -->
+            <!-- 列 4：用量与实时并发（单窗口紧凑条 / 5h+周双窗口独立分行清晰展示） -->
             <div class="min-w-0 space-y-1.5">
-              <div class="mobile-data flex items-center justify-between gap-2 text-xs tabular-nums">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="font-semibold text-[13px] whitespace-nowrap" style="color: var(--text-primary);">${a.tokensDisplay} <span class="font-normal text-xs" style="color: var(--text-muted);">Tok</span></span>
-                  <span class="px-1.5 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap cost-chip">${formatUsdExact(a.costUsd)}</span>
-                </div>
-                <span class="font-semibold shrink-0" style="color:${meterTextColor(pw.usedPercent)};">${percent(pw.usedPercent)}</span>
-              </div>
-              <div class="w-full h-2 rounded-full meter-track overflow-hidden">
-                <div class="h-full rounded-full meter-fill" style="width:${clampPct(pw.usedPercent)}%; background:${meterGradient(pw.usedPercent)};"></div>
-              </div>
-              <div class="flex items-center justify-between gap-2 text-xs" style="color: var(--text-muted);">
-                <span class="truncate">${pw.label}${pw.resetAt ? ' · ' + clock(pw.resetAt, '重置') : ''}</span>
-                ${concurrencyVisualHtml(a.usedSlots, a.totalSlots)}
-              </div>
-              ${extraWindow(a)}
+              ${desktopQuotaCellHtml(a, pw)}
             </div>
 
             <!-- 列 5：重置卡 -->
@@ -918,27 +988,9 @@
             <!-- 状态与限流恢复倒计时 -->
             <div>${statusCellHtml(a, true)}</div>
 
-            <!-- 用量（干净数字不堆彩色药丸）+ 并发 + 进度条 -->
+            <!-- 用量（干净数字不堆彩色药丸）+ 并发 + 独立进度条 -->
             <div class="space-y-1.5 pt-0.5">
-              <div class="mobile-data flex items-center justify-between gap-2 text-xs tabular-nums">
-                <div class="flex items-baseline gap-1.5 min-w-0">
-                  <span class="text-[13px] font-semibold whitespace-nowrap" style="color: var(--text-primary);">${a.tokensDisplay}</span>
-                  <span class="opacity-35">·</span>
-                  <span class="font-semibold whitespace-nowrap" style="color: var(--text-secondary);">${formatUsdExact(a.costUsd)}</span>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  ${concurrencyVisualHtml(a.usedSlots, a.totalSlots)}
-                  <span class="font-bold" style="color:${meterTextColor(pw.usedPercent)};">${percent(pw.usedPercent)}</span>
-                </div>
-              </div>
-              <div class="w-full h-1.5 rounded-full meter-track overflow-hidden">
-                <div class="h-full rounded-full meter-fill" style="width:${clampPct(pw.usedPercent)}%; background:${meterGradient(pw.usedPercent)};"></div>
-              </div>
-              <div class="text-xs flex items-center gap-2 justify-between" style="color:var(--text-muted)">
-                <span class="truncate">${pw.label}${pw.resetAt ? ' · ' + clock(pw.resetAt,'重置') : ''}</span>
-                <span class="whitespace-nowrap tabular-nums">${num(a.requestCount,0)} 次请求</span>
-              </div>
-              ${extraWindow(a)}
+              ${mobileQuotaBlockHtml(a, pw)}
             </div>
           </div>
 
