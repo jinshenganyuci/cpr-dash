@@ -744,8 +744,10 @@
         el('delinquent-banner-text').textContent = `检测到 ${delinqList.length} 个账号付款逾期（${first.name}${graceTxt}），请及时处理续费避免掉订阅。`;
         el('delinquent-banner-btn').onclick = () => openDrawer(first.id);
         delinqBanner.hidden = false;
+        delinqBanner.classList.remove('hidden');
       } else {
         delinqBanner.hidden = true;
+        delinqBanner.classList.add('hidden');
       }
     }
     const usedSlots = slotsFor(scopeList, 'usedSlots');

@@ -699,6 +699,10 @@ button, a, [role="button"], .seg-btn, .pressable {
   box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.26);
   color: #dc2626;
 }
+.delinquent-banner[hidden],
+[hidden] {
+  display: none !important;
+}
 .theme-dark .delinquent-banner {
   background: rgba(239, 68, 68, 0.15);
   box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.3);
