@@ -50,6 +50,16 @@
   })[text(name).toLowerCase().replace(/[\s_-]/g,'')] || text(name) || '未知套餐';
   const parseTime = value => Date.parse(text(value)) || 0;
   const dateString = value => parseTime(value) ? dateFormat.format(parseTime(value)).replaceAll('/', '-') : '时间未知';
+  const shortDate = value => {
+    const ms = parseTime(value);
+    if (!ms) return '';
+    return dateString(value).slice(5, 10);
+  };
+  const daysUntil = value => {
+    const ms = parseTime(value);
+    if (!ms) return null;
+    return Math.max(0, Math.ceil((ms - Date.now()) / 86400000));
+  };
 
   function ago(value) {
     if (!parseTime(value)) return '—';
@@ -158,6 +168,24 @@
       usedSlots: finite(a.usedSlots), totalSlots: finite(a.totalSlots), costUsd: finite(a.costUsd),
       requestCount: finite(a.requestCount), tokens: finite(a.tokens), tokensDisplay: compact(a.tokens), cacheHitRate: percent(a.cacheHitRate),
       lastUsedAt: text(a.lastUsedAt), recovery,
+      queue: a.queue ? {
+        ordinary: { waiting: finite(a.queue.ordinary?.waiting), inFlight: finite(a.queue.ordinary?.inFlight) },
+        reserved: { waiting: finite(a.queue.reserved?.waiting), inFlight: finite(a.queue.reserved?.inFlight) }
+      } : null,
+      subscription: a.subscription ? {
+        supported: !!a.subscription.supported,
+        syncedAt: text(a.subscription.syncedAt),
+        stale: !!a.subscription.stale,
+        planType: text(a.subscription.planType),
+        isActive: typeof a.subscription.isActive === 'boolean' ? a.subscription.isActive : null,
+        isDelinquent: typeof a.subscription.isDelinquent === 'boolean' ? a.subscription.isDelinquent : null,
+        delinquentSince: text(a.subscription.delinquentSince),
+        graceEndsAt: text(a.subscription.graceEndsAt),
+        startsAt: text(a.subscription.startsAt),
+        expiresAt: text(a.subscription.expiresAt),
+        willRenew: typeof a.subscription.willRenew === 'boolean' ? a.subscription.willRenew : null,
+        billingPeriod: text(a.subscription.billingPeriod)
+      } : null,
       windows: arr(a.windows).map(w => ({
         label: escape(w.label) || '额度窗口', usedPercent: finite(w.usedPercent), resetAt: w.resetAt,
         tokens: finite(w.tokens), costUsd: finite(w.costUsd)
@@ -346,6 +374,46 @@
       <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 3v18M3 12h18"/></svg>
       <span>${used}/${total}</span>
     </span>`;
+  }
+
+  function queueWaitingOf(a) {
+    if (!a.queue || state.snapshot?.showQueues === false) return 0;
+    return (a.queue.ordinary.waiting || 0) + (a.queue.reserved.waiting || 0);
+  }
+
+  function concurrencyWithQueueHtml(a) {
+    const base = concurrencyVisualHtml(a.usedSlots, a.totalSlots);
+    const wait = queueWaitingOf(a);
+    if (wait <= 0) return base;
+    const ordW = a.queue?.ordinary.waiting || 0;
+    const resW = a.queue?.reserved.waiting || 0;
+    const tip = resW > 0 ? `普通池排队 ${ordW} · Guardian 预留池排队 ${resW}` : `当前 ${ordW} 个请求正在排队等待该账号`;
+    return `<span class="inline-flex items-center gap-1.5 shrink-0">${base}<span title="${tip}" class="queue-pill tabular-nums"><span class="queue-dot"></span>排队 ${wait}</span></span>`;
+  }
+
+  function subInlineHtml(a) {
+    const mode = state.snapshot?.subMode || 'full';
+    const s = a.subscription;
+    if (!s || mode === 'hidden') return '';
+    if (s.isDelinquent === true) {
+      const gd = daysUntil(s.graceEndsAt);
+      const tail = gd != null ? ` · 宽限剩 ${gd} 天` : '';
+      return `<div class="mt-1"><span class="delinquent-pill">⚠ 付款逾期${tail}</span></div>`;
+    }
+    const left = daysUntil(s.expiresAt);
+    if (s.willRenew === false && left != null && left <= 7) {
+      return `<div class="mt-1"><span class="norenew-pill">剩 ${left} 天 · 不续费</span></div>`;
+    }
+    if (mode === 'alert_only') return '';
+    if (s.willRenew === false && left != null) {
+      return `<div class="text-[11px] mt-1 tabular-nums whitespace-nowrap" style="color: var(--text-muted);">剩 ${left} 天 · 到期不续</div>`;
+    }
+    const sd = shortDate(s.expiresAt);
+    if (sd) {
+      const tag = s.willRenew === true ? '自动续费' : '到期';
+      return `<div class="text-[11px] mt-1 tabular-nums whitespace-nowrap" style="color: var(--text-muted);">${sd} ${tag}</div>`;
+    }
+    return '';
   }
 
   function positionThumb(segId, thumbId) {
@@ -577,7 +645,7 @@
             <span class="font-semibold text-[13px] whitespace-nowrap" style="color: var(--text-primary);">${a.tokensDisplay} <span class="font-normal text-xs" style="color: var(--text-muted);">Tok</span></span>
             <span class="px-1.5 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap cost-chip">${formatUsdExact(a.costUsd)}</span>
           </div>
-          ${concurrencyVisualHtml(a.usedSlots, a.totalSlots)}
+          ${concurrencyWithQueueHtml(a)}
         </div>
         ${renderSplitWindowsHtml(pair)}`;
     }
@@ -594,7 +662,7 @@
       </div>
       <div class="flex items-center justify-between gap-2 text-xs" style="color: var(--text-muted);">
         <span class="truncate">${pw.label}${pw.resetAt ? ' · ' + clock(pw.resetAt, '重置') : ''}</span>
-        ${concurrencyVisualHtml(a.usedSlots, a.totalSlots)}
+        ${concurrencyWithQueueHtml(a)}
       </div>`;
   }
 
@@ -609,7 +677,7 @@
             <span class="font-semibold whitespace-nowrap" style="color: var(--text-secondary);">${formatUsdExact(a.costUsd)}</span>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            ${concurrencyVisualHtml(a.usedSlots, a.totalSlots)}
+            ${concurrencyWithQueueHtml(a)}
             <span class="whitespace-nowrap" style="color:var(--text-muted)">${num(a.requestCount,0)}次</span>
           </div>
         </div>
@@ -623,7 +691,7 @@
           <span class="font-semibold whitespace-nowrap" style="color: var(--text-secondary);">${formatUsdExact(a.costUsd)}</span>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          ${concurrencyVisualHtml(a.usedSlots, a.totalSlots)}
+          ${concurrencyWithQueueHtml(a)}
           <span class="font-bold" style="color:${meterTextColor(pw.usedPercent)};">${percent(pw.usedPercent)}</span>
         </div>
       </div>
@@ -664,6 +732,22 @@
     const normalCount = scopeList.filter(a => a.available).length;
     const limitedCount = scopeList.filter(a => !a.available).length;
     const errors = scopeList.filter(a => ['error', 'disabled', 'quota_exhausted'].includes(a.status)).length;
+    const totalWaiting = scopeList.reduce((sum, a) => sum + queueWaitingOf(a), 0);
+    const subMode = state.snapshot?.subMode || 'full';
+    const delinqList = subMode !== 'hidden' ? scopeList.filter(a => a.subscription?.isDelinquent === true) : [];
+    const delinqBanner = el('delinquent-banner');
+    if (delinqBanner) {
+      if (delinqList.length) {
+        const first = delinqList[0];
+        const gd = daysUntil(first.subscription.graceEndsAt);
+        const graceTxt = gd != null ? `，宽限期剩 ${gd} 天` : '';
+        el('delinquent-banner-text').textContent = `检测到 ${delinqList.length} 个账号付款逾期（${first.name}${graceTxt}），请及时处理续费避免掉订阅。`;
+        el('delinquent-banner-btn').onclick = () => openDrawer(first.id);
+        delinqBanner.hidden = false;
+      } else {
+        delinqBanner.hidden = true;
+      }
+    }
     const usedSlots = slotsFor(scopeList, 'usedSlots');
     const totalSlots = slotsFor(scopeList, 'totalSlots');
     const slotPct = Number.isFinite(totalSlots) && totalSlots > 0 && usedSlots !== null ? Math.round((usedSlots / totalSlots) * 100) : null;
@@ -717,7 +801,7 @@
         </div>
         <div class="space-y-1.5">
           <div class="h-1.5 w-full rounded-full overflow-hidden flex gap-0.5" style="background: var(--track-bg);">${groupDistBar}</div>
-          <div class="text-xs truncate" style="color: var(--text-muted);">${new Set(scopeList.flatMap(a => a.groupIds)).size} 个活跃分组</div>
+          <div class="text-xs truncate" style="color: var(--text-muted);">${new Set(scopeList.flatMap(a => a.groupIds)).size} 个活跃分组${delinqList.length ? ` · <strong style="color:#dc2626;">${delinqList.length} 付款逾期</strong>` : ''}</div>
         </div>
       </div>
 
@@ -725,7 +809,9 @@
       <div class="elevated-card kpi-card ${staggerCls} rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2 min-w-0">
         <div class="flex items-center justify-between gap-1.5">
           <span class="text-xs font-medium whitespace-nowrap" style="color: var(--text-muted);">实时并发</span>
-          <span class="text-xs font-semibold tabular-nums whitespace-nowrap" style="color:${ringColor};">${percent(slotPct)}</span>
+          ${totalWaiting > 0
+            ? `<span class="queue-pill tabular-nums"><span class="queue-dot"></span>排队 ${totalWaiting}</span>`
+            : `<span class="text-xs font-semibold tabular-nums whitespace-nowrap" style="color:${ringColor};">${percent(slotPct)}</span>`}
         </div>
         <div class="flex items-center justify-between gap-1">
           <div class="flex items-baseline gap-1 whitespace-nowrap">
@@ -882,7 +968,7 @@
         const pw = primaryWindow(a);
         const near = a.resetCredits.nearest;
         const fc = a.forecast[fcKey];
-        const leftAccentColor = a.status === 'quota_exhausted' || a.status === 'error'
+        const leftAccentColor = a.status === 'quota_exhausted' || a.status === 'error' || (subMode !== 'hidden' && a.subscription?.isDelinquent === true)
           ? '#ef4444'
           : a.status !== 'normal'
             ? '#f59e0b'
@@ -925,8 +1011,8 @@
             <!-- 列 2：状态与恢复倒计时 -->
             <div class="min-w-0">${statusCellHtml(a, false)}</div>
 
-            <!-- 列 3：订阅 -->
-            <div class="min-w-0">${planBadgeHtml(a.plan)}</div>
+            <!-- 列 3：订阅与续费状态 -->
+            <div class="min-w-0">${planBadgeHtml(a.plan)}${subInlineHtml(a)}</div>
 
             <!-- 列 4：用量与实时并发（单窗口紧凑条 / 5h+周双窗口独立分行清晰展示） -->
             <div class="min-w-0 space-y-1.5">
@@ -966,7 +1052,7 @@
       const fc = a.forecast[fcKey];
       const isWarn = a.status !== 'normal';
       const stackIdentity = state.snapshot?.nameMode === 'full_email' || a.plan === 'Business Premium';
-      const leftAccent = a.status === 'quota_exhausted' || a.status === 'error'
+      const leftAccent = a.status === 'quota_exhausted' || a.status === 'error' || (subMode !== 'hidden' && a.subscription?.isDelinquent === true)
         ? 'border-left: 3px solid #ef4444;'
         : isWarn
           ? 'border-left: 3px solid #f59e0b;'
@@ -985,8 +1071,8 @@
               <span class="primary-info text-xs font-medium shrink-0 whitespace-nowrap" style="color: var(--text-muted);">${escape(grp.name)} · ${clock(a.lastUsedAt,'','ago')}</span>
             </div>
 
-            <!-- 状态与限流恢复倒计时 -->
-            <div>${statusCellHtml(a, true)}</div>
+            <!-- 状态、限流恢复与订阅异常 -->
+            <div class="flex flex-wrap items-center gap-2">${statusCellHtml(a, true)}${subInlineHtml(a)}</div>
 
             <!-- 用量（干净数字不堆彩色药丸）+ 并发 + 独立进度条 -->
             <div class="space-y-1.5 pt-0.5">
@@ -1133,8 +1219,61 @@
     const fcW = a.forecast.weekly;
     const fcM = a.forecast.monthly;
 
+    const ordQ = a.queue?.ordinary || null;
+    const resQ = a.queue?.reserved || null;
+    const dwWait = queueWaitingOf(a);
+    const queueDrawerBlock = (a.queue && state.snapshot?.showQueues !== false) ? `
+      <div class="p-3 rounded-xl space-y-2" style="background-color: var(--surface-subtle); box-shadow: inset 0 0 0 1px var(--border-hairline);">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="font-semibold">实时并发与排队</span>
+          ${dwWait > 0 ? `<span class="queue-pill tabular-nums"><span class="queue-dot"></span>总排队 ${dwWait}</span>` : `<span style="color:#059669;" class="font-semibold">当前顺畅 · 0 排队</span>`}
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs tabular-nums">
+          <div class="p-2.5 rounded-lg" style="background-color: var(--surface-card); box-shadow: inset 0 0 0 1px var(--border-hairline);">
+            <div style="color: var(--text-muted);">普通并发池</div>
+            <div class="font-bold mt-0.5">执行 ${num(ordQ?.inFlight, 0)} <span class="font-normal" style="color:var(--text-muted);">· 排队</span> <span style="color:${(ordQ?.waiting || 0) > 0 ? '#d97706' : 'var(--text-primary)'};">${num(ordQ?.waiting, 0)}</span></div>
+          </div>
+          <div class="p-2.5 rounded-lg" style="background-color: var(--surface-card); box-shadow: inset 0 0 0 1px var(--border-hairline);">
+            <div style="color: var(--text-muted);">Guardian 预留池</div>
+            <div class="font-bold mt-0.5">执行 ${num(resQ?.inFlight, 0)} <span class="font-normal" style="color:var(--text-muted);">· 排队</span> <span style="color:${(resQ?.waiting || 0) > 0 ? '#d97706' : 'var(--text-primary)'};">${num(resQ?.waiting, 0)}</span></div>
+          </div>
+        </div>
+      </div>` : '';
+
+    const s = a.subscription;
+    const subVisible = s && (state.snapshot?.subMode || 'full') !== 'hidden';
+    const subLeft = subVisible ? daysUntil(s.expiresAt) : null;
+    const graceLeft = subVisible ? daysUntil(s.graceEndsAt) : null;
+    const periodLabel = s?.billingPeriod === 'monthly' ? '按月计费' : s?.billingPeriod === 'yearly' ? '按年计费' : (s?.billingPeriod || '订阅周期');
+    const subDrawerBlock = subVisible ? `
+      <div class="p-3 rounded-xl space-y-2" style="background-color: ${s.isDelinquent === true ? 'rgba(239,68,68,0.08)' : 'var(--surface-subtle)'}; box-shadow: inset 0 0 0 1px ${s.isDelinquent === true ? 'rgba(239,68,68,0.32)' : 'var(--border-hairline)'};">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="font-semibold">订阅与账单状态</span>
+          <span style="color: var(--text-muted);">${s.syncedAt ? (s.stale ? '缓存 · ' : '') + '同步于 ' + dateString(s.syncedAt) : '等待同步'}</span>
+        </div>
+        ${s.isDelinquent === true ? `
+          <div class="p-2.5 rounded-lg text-xs space-y-0.5" style="background: rgba(239,68,68,0.12); color: #dc2626;">
+            <div class="font-bold">⚠ 付款逾期${graceLeft != null ? ` · 宽限期剩 ${graceLeft} 天` : ''}</div>
+            <div class="tabular-nums">${s.delinquentSince ? '逾期始于 ' + dateString(s.delinquentSince) : ''}${s.graceEndsAt ? (s.delinquentSince ? ' · ' : '') + '宽限截止 ' + dateString(s.graceEndsAt) : ''}</div>
+          </div>` : ''}
+        <div class="grid grid-cols-2 gap-2 text-xs tabular-nums">
+          <div class="p-2.5 rounded-lg" style="background-color: var(--surface-card); box-shadow: inset 0 0 0 1px var(--border-hairline);">
+            <div style="color: var(--text-muted);">当前账单周期</div>
+            <div class="font-semibold mt-0.5">${shortDate(s.startsAt) || '—'} → ${shortDate(s.expiresAt) || '—'}</div>
+            <div class="mt-0.5" style="color: var(--text-muted);">${s.isDelinquent === true ? '已逾期待扣款' : subLeft != null ? `还剩 ${subLeft} 天` : '结束时间未知'}</div>
+          </div>
+          <div class="p-2.5 rounded-lg" style="background-color: var(--surface-card); box-shadow: inset 0 0 0 1px var(--border-hairline);">
+            <div style="color: var(--text-muted);">自动续费</div>
+            <div class="font-semibold mt-0.5" style="color:${s.willRenew === true ? '#059669' : s.willRenew === false ? '#d97706' : 'var(--text-primary)'};">${s.willRenew === true ? '已开启自动续费' : s.willRenew === false ? '到期不续费' : '状态未知'}</div>
+            <div class="mt-0.5" style="color: var(--text-muted);">${escape(periodLabel)}</div>
+          </div>
+        </div>
+      </div>` : '';
+
     document.getElementById('drawer-body').innerHTML = `
       ${recoveryBlock}
+      ${subDrawerBlock}
+      ${queueDrawerBlock}
 
       <div class="grid grid-cols-2 gap-2.5">
         <div class="p-3 rounded-xl min-w-0" style="background-color: var(--surface-subtle); box-shadow: inset 0 0 0 1px var(--border-hairline);">
@@ -1344,8 +1483,8 @@
     } finally {
       clearTimeout(timeout);
       busy = false;
-      const interval = state.snapshot?.configured && !state.snapshot.updatedAt ? 5
-        : Math.min(300, Math.max(5, finite(state.snapshot?.cacheSeconds) || 20));
+      const interval = state.snapshot?.configured && !state.snapshot.updatedAt ? 3
+        : Math.min(300, Math.max(3, finite(state.snapshot?.cacheSeconds) || 5));
       if (!document.hidden && !state.admin) refreshTimer = setTimeout(refresh, interval * 1000);
     }
   }

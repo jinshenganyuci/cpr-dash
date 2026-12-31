@@ -234,6 +234,7 @@ func acctDecode(row obj) PoolAccount {
 	account := PoolAccount{
 		ID: acctString(row["id"]), Name: acctString(row["name"]), Email: acctString(row["email"]),
 		CanCredit: caps["resetCredits"] == true, CanForecast: caps["quotaForecast"] == true,
+		CanSub: caps["subscription"] == true || caps["personalInfo"] == true || caps["resetCredits"] == true,
 		Account: Account{
 			Plan:      acctLabel(row["planTypeDisplay"], acctLabel(row["planType"], "未知套餐")),
 			Status:    acctString(row["status"]),

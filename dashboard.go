@@ -81,6 +81,9 @@ type publicView struct {
 	Timezone     string    `json:"timezone"`
 	CacheSeconds int       `json:"cacheSeconds"`
 	CreditHours  int       `json:"creditHours"`
+	SubMode      string    `json:"subMode"`
+	SubHours     int       `json:"subHours"`
+	ShowQueues   bool      `json:"showQueues"`
 	Groups       []Group   `json:"groups"`
 	Accounts     []Account `json:"accounts"`
 	Metrics      Metrics   `json:"metrics"`
@@ -96,6 +99,7 @@ func (a *app) dashboard(now time.Time) publicView {
 		Title: s.Title, Configured: s.configured(), Stale: s.configured() && a.stale,
 		Partial: v.Incomplete, UpdatedAt: stamp(v.At), NameMode: s.NameMode,
 		Timezone: time.Local.String(), CacheSeconds: s.CacheSeconds, CreditHours: s.CreditHours,
+		SubMode: s.subModeOrDefault(), SubHours: s.subHoursOrDefault(), ShowQueues: s.queuesEnabled(),
 		Limited: len(s.Hidden) > 0 && !s.ShowTotals, Groups: []Group{}, Accounts: []Account{},
 	}
 	if !out.Configured || v.Source != s.Source {
@@ -147,7 +151,11 @@ func (a *app) dashboard(now time.Time) publicView {
 				r.Name = safeName(p.Name, s.Key)
 			}
 		}
+		if !s.queuesEnabled() {
+			r.Queue = nil
+		}
 		r.Credits = a.inventory(p, now)
+		r.Subscription = a.subView(p, now)
 		out.Accounts = append(out.Accounts, r)
 	}
 	return out

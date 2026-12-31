@@ -10,7 +10,7 @@
   const login = el('admin-login-form');
   const password = el('admin-password-form');
   const hiddenGroups = new Set();
-  let saved = null, dirty = false, busy = false, running = false;
+  let saved = null, dirty = false, busy = false, running = false, subRunning = false;
   let pollTimer, generation = 0;
 
   function message(id, text, isError = false) {
@@ -55,7 +55,7 @@
     clearTimeout(pollTimer);
     if (saved) window.updateSiteTitle(saved.title);
     saved = null;
-    running = dirty = false;
+    running = subRunning = dirty = false;
     hiddenGroups.clear();
     form.reset();
     apiKey.placeholder = '请输入 CPR 管理密钥';
@@ -65,7 +65,10 @@
     el('sync-lines').replaceChildren();
     el('sync-summary').textContent = el('sync-state').textContent = '';
     display('sync-details', false);
-    el('admin-password-card').open = el('sync-details').open = false;
+    el('sub-sync-lines').replaceChildren();
+    el('sub-sync-summary').textContent = el('sub-sync-state').textContent = '';
+    display('sub-sync-details', false);
+    el('admin-password-card').open = el('sync-details').open = el('sub-sync-details').open = false;
     ['admin-login-error', 'admin-connection-message', 'admin-save-message'].forEach(id => message(id, ''));
     message('password-message', '至少 12 个字符，修改后需重新登录。');
     display('admin-panel', false);
@@ -113,6 +116,7 @@
     apiKey.placeholder = saved.keySet && serviceUrl.value.trim() === saved.url
       ? '•••••••• 已配置，留空保留' : '请输入 CPR 管理密钥';
     el('btn-sync-credits').disabled = busy || running || !saved.configured || edited;
+    el('btn-sync-subs').disabled = busy || subRunning || !saved.configured || edited;
   }
 
   function renderGroups(groups) {
@@ -164,6 +168,9 @@
       el('cfg-gateway-totals').checked !== !!saved.showGatewayTotals ||
       el('cfg-cache').valueAsNumber !== saved.cacheSeconds ||
       el('cfg-credits').valueAsNumber !== saved.creditHours ||
+      el('cfg-show-queues').checked !== (saved.showQueues !== false) ||
+      el('cfg-sub-mode').value !== (saved.subMode || 'full') ||
+      el('cfg-sub-hours').valueAsNumber !== (saved.subHours || 24) ||
       hiddenGroups.size !== saved.hiddenGroups.length ||
       saved.hiddenGroups.some(id => !hiddenGroups.has(id));
     dirty = connectionChanged() || otherChanges;
@@ -188,6 +195,9 @@
     el('cfg-gateway-totals').checked = !!saved.showGatewayTotals;
     el('cfg-cache').value = saved.cacheSeconds;
     el('cfg-credits').value = saved.creditHours;
+    el('cfg-show-queues').checked = saved.showQueues !== false;
+    el('cfg-sub-mode').value = saved.subMode || 'full';
+    el('cfg-sub-hours').value = saved.subHours || 24;
     hiddenGroups.clear();
     saved.hiddenGroups.forEach(id => hiddenGroups.add(id));
     renderGroups(saved.groups);
@@ -225,13 +235,35 @@
     renderConnection();
   }
 
+  function renderSubSync(sync) {
+    subRunning = !!sync.running;
+    const last = stamp(sync.lastAt), next = stamp(sync.nextAt);
+    const count = sync.total ? `（${sync.done}/${sync.total}）` : '';
+    const status = subRunning ? '正在错峰同步订阅' + count
+      : sync.unsupported ? '当前 CPR 版本暂不支持订阅接口（需 v3.71.0+）'
+      : last ? '上次同步 ' + last + count : '尚未同步';
+    el('sub-sync-summary').textContent = status + (!subRunning && next ? ' · 下次 ' + next : '');
+    el('sub-sync-state').textContent = subRunning ? '同步中' : sync.unsupported ? '需 v3.71+' : last ? '已结束' : '等待中';
+    el('sub-sync-state').style.color = subRunning ? '#d97706' : 'var(--text-muted)';
+    el('btn-sync-subs').textContent = subRunning ? '错峰同步中…' : '立即错峰刷新订阅';
+    const list = el('sub-sync-lines');
+    list.replaceChildren();
+    for (const entry of sync.logs || []) {
+      const row = document.createElement('li');
+      row.textContent = entry;
+      list.append(row);
+    }
+    display('sub-sync-details', !!list.childElementCount);
+    renderConnection();
+  }
+
   // Poll only the local job status. An explicit button press is the only browser
   // operation that can start an upstream credit refresh.
   function schedule() {
     clearTimeout(pollTimer);
     if (!saved || document.hidden) return;
     const warming = saved.configured && !saved.updatedAt;
-    pollTimer = setTimeout(() => refreshStatus(warming || saved.stale), running || warming ? 3000 : 20000);
+    pollTimer = setTimeout(() => refreshStatus(warming || saved.stale), running || subRunning || warming ? 3000 : 20000);
   }
 
   async function refreshStatus(reloadSettings = false, manual = false) {
@@ -244,9 +276,10 @@
         if (current !== generation) return;
         if (!dirty) renderSettings(settings);
       }
-      const status = await api('credits');
+      const [status, subStatus] = await Promise.all([api('credits'), api('subscriptions')]);
       if (current !== generation) return;
       renderSync(status);
+      renderSubSync(subStatus);
       if (manual) window.showToast(dirty ? '同步状态已更新，保留未保存的设置' : '管理设置已刷新');
     } catch (error) {
       if (current !== generation) return;
@@ -323,6 +356,7 @@
       }
       renderSettings(await api('settings'));
       renderSync(await api('credits'));
+      renderSubSync(await api('subscriptions'));
       window.showToast('已进入管理设置');
     });
   });
@@ -341,6 +375,8 @@
   });
   el('cfg-name-mode').addEventListener('change', changed);
   el('cfg-gateway-totals').addEventListener('change', changed);
+  el('cfg-show-queues').addEventListener('change', changed);
+  el('cfg-sub-mode').addEventListener('change', changed);
 
   el('btn-test').addEventListener('click', () => {
     action('admin-connection-message', async () => {
@@ -364,7 +400,10 @@
         ...connection(false), title, nameMode: el('cfg-name-mode').value,
         showGatewayTotals: el('cfg-gateway-totals').checked,
         hiddenGroups: Array.from(hiddenGroups), cacheSeconds: el('cfg-cache').valueAsNumber,
-        creditHours: el('cfg-credits').valueAsNumber
+        creditHours: el('cfg-credits').valueAsNumber,
+        showQueues: el('cfg-show-queues').checked,
+        subMode: el('cfg-sub-mode').value,
+        subHours: el('cfg-sub-hours').valueAsNumber
       };
       message(target, '正在保存…');
       await api('settings', body);
@@ -373,6 +412,7 @@
       message('admin-save-message', '设置已保存');
       window.showToast('设置已保存');
       renderSync(await api('credits'));
+      renderSubSync(await api('subscriptions'));
     });
   });
 
@@ -387,6 +427,20 @@
       }
       el('sync-details').open = true;
       renderSync(await api('credits'));
+    });
+  });
+
+  el('btn-sync-subs').addEventListener('click', () => {
+    action('admin-save-message', async () => {
+      try {
+        await api('subscriptions', {});
+        window.showToast('已提交订阅错峰同步');
+      } catch (error) {
+        if (error.status !== 409) throw error;
+        window.showToast('已有订阅同步任务运行中');
+      }
+      el('sub-sync-details').open = true;
+      renderSubSync(await api('subscriptions'));
     });
   });
 

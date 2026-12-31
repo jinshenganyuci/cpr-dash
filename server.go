@@ -47,7 +47,7 @@ func (a *app) adminSettings(w http.ResponseWriter) {
 		Stale      bool    `json:"stale"`
 		UpdatedAt  string  `json:"updatedAt"`
 		Groups     []Group `json:"groups"`
-	}{s.presentation, s.URL, s.Key != "", s.configured(), s.configured() && a.stale, stamp(a.view.At), append([]Group{}, a.view.Groups...)})
+	}{s.presentation.normalized(), s.URL, s.Key != "", s.configured(), s.configured() && a.stale, stamp(a.view.At), append([]Group{}, a.view.Groups...)})
 }
 func (a *app) connection(w http.ResponseWriter, r *http.Request, testOnly bool) {
 	var q struct {
@@ -99,9 +99,26 @@ func (a *app) connection(w http.ResponseWriter, r *http.Request, testOnly bool) 
 		fail(w, 400, "请检查标题和账号名称展示方式")
 		return
 	}
-	if q.CacheSeconds < 5 || q.CacheSeconds > 3600 || q.CreditHours < 1 || q.CreditHours > 168 {
-		fail(w, 400, "普通缓存需为 5–3600 秒，重置卡周期需为 1–168 小时")
+	if q.CacheSeconds < 3 || q.CacheSeconds > 3600 || q.CreditHours < 1 || q.CreditHours > 168 {
+		fail(w, 400, "普通缓存需为 3–3600 秒，重置卡周期需为 1–168 小时")
 		return
+	}
+	if q.SubMode == "" {
+		q.SubMode = base.subModeOrDefault()
+	}
+	if q.SubMode != "full" && q.SubMode != "alert_only" && q.SubMode != "hidden" {
+		fail(w, 400, "订阅展示方式无效")
+		return
+	}
+	if q.SubHours == 0 {
+		q.SubHours = base.subHoursOrDefault()
+	}
+	if q.SubHours < 1 || q.SubHours > 168 {
+		fail(w, 400, "订阅自动错峰周期需为 1–168 小时")
+		return
+	}
+	if q.ShowQueues == nil {
+		q.ShowQueues = ptr(base.queuesEnabled())
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -109,15 +126,12 @@ func (a *app) connection(w http.ResponseWriter, r *http.Request, testOnly bool) 
 		fail(w, 409, "连接配置已变更，请重新加载")
 		return
 	}
-	if changed && a.status.Running {
-		fail(w, 409, "请等待本轮重置卡同步结束后更换连接")
+	if changed && (a.status.Running || a.subStatus.Running) {
+		fail(w, 409, "请等待本轮重置卡或订阅同步结束后更换连接")
 		return
 	}
 	next := a.cfg
-	next.presentation = q.presentation
-	if next.Hidden == nil {
-		next.Hidden = []string{}
-	}
+	next.presentation = q.presentation.normalized()
 	if changed {
 		next.URL = address
 		next.Key = key
@@ -140,9 +154,11 @@ func (a *app) connection(w http.ResponseWriter, r *http.Request, testOnly bool) 
 		a.stale = false
 		a.credits = newCredits(next.Source)
 		a.status = syncStatus{}
+		a.subs = newSubs(next.Source)
+		a.subStatus = syncStatus{}
 	}
 	a.cfg = next
-	if changed || next.CacheSeconds != base.CacheSeconds || next.CreditHours != base.CreditHours || !sameList(next.Hidden, base.Hidden) {
+	if changed || next.CacheSeconds != base.CacheSeconds || next.CreditHours != base.CreditHours || next.SubHours != base.SubHours || next.SubMode != base.SubMode || next.queuesEnabled() != base.queuesEnabled() || !sameList(next.Hidden, base.Hidden) {
 		a.notify()
 	}
 	ok(w, "已保存")
@@ -210,6 +226,24 @@ func (a *app) handleAdmin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ok(w, "已启动错峰同步")
+	case "GET subscriptions":
+		a.mu.RLock()
+		defer a.mu.RUnlock()
+		reply(w, 200, obj{
+			"running":     a.subStatus.Running,
+			"done":        a.subStatus.Done,
+			"total":       a.subStatus.Total,
+			"unsupported": a.subs.Unsupported,
+			"logs":        a.subs.Logs,
+			"nextAt":      a.nextSubSync(),
+			"lastAt":      stamp(a.subs.Last),
+		})
+	case "POST subscriptions":
+		if err := a.startSubscriptions(true); err != nil {
+			fail(w, 409, err.Error())
+			return
+		}
+		ok(w, "已启动订阅错峰同步")
 	default:
 		fail(w, 404, "无此接口")
 	}

@@ -21,7 +21,39 @@ type presentation struct {
 	ShowTotals   bool     `json:"showGatewayTotals"`
 	CacheSeconds int      `json:"cacheSeconds"`
 	CreditHours  int      `json:"creditHours"`
+	SubMode      string   `json:"subMode"`
+	SubHours     int      `json:"subHours"`
+	ShowQueues   *bool    `json:"showQueues"`
 }
+
+func (p presentation) subModeOrDefault() string {
+	switch p.SubMode {
+	case "full", "alert_only", "hidden":
+		return p.SubMode
+	default:
+		return "full"
+	}
+}
+func (p presentation) subHoursOrDefault() int {
+	if p.SubHours >= 1 && p.SubHours <= 168 {
+		return p.SubHours
+	}
+	return 24
+}
+func (p presentation) queuesEnabled() bool {
+	return p.ShowQueues == nil || *p.ShowQueues
+}
+func (p presentation) normalized() presentation {
+	out := p
+	out.SubMode = p.subModeOrDefault()
+	out.SubHours = p.subHoursOrDefault()
+	out.ShowQueues = ptr(p.queuesEnabled())
+	if out.Hidden == nil {
+		out.Hidden = []string{}
+	}
+	return out
+}
+
 type settings struct {
 	presentation
 	URL, Key, Source string
@@ -52,6 +84,10 @@ type app struct {
 	status     syncStatus
 	creditJobs chan creditJob
 	creditGap  func() time.Duration
+	subs       subCache
+	subStatus  syncStatus
+	subJobs    chan subJob
+	subGap     func() time.Duration
 	auth       authState
 }
 
@@ -60,7 +96,12 @@ func openApp(dir, password string) (*app, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &app{store: v, http: newHTTP(), wake: make(chan struct{}, 1), creditJobs: make(chan creditJob, 1), creditGap: defaultGap, auth: newAuth(), stale: true}
+	a := &app{
+		store: v, http: newHTTP(), wake: make(chan struct{}, 1),
+		creditJobs: make(chan creditJob, 1), creditGap: defaultGap,
+		subJobs: make(chan subJob, 1), subGap: defaultGap,
+		auth: newAuth(), stale: true,
+	}
 	ready := false
 	defer func() {
 		if !ready {
@@ -69,10 +110,15 @@ func openApp(dir, password string) (*app, error) {
 	}()
 	err = v.load("settings.bin", &a.cfg)
 	if errors.Is(err, os.ErrNotExist) {
-		a.cfg = settings{Source: rand.Text(), presentation: presentation{Title: defaultTitle, NameMode: "code", Hidden: []string{}, CacheSeconds: 20, CreditHours: 24}}
+		a.cfg = settings{Source: rand.Text(), presentation: presentation{
+			Title: defaultTitle, NameMode: "code", Hidden: []string{},
+			CacheSeconds: 5, CreditHours: 24,
+			SubMode: "full", SubHours: 24, ShowQueues: ptr(true),
+		}}
 	} else if err != nil {
 		return nil, err
 	}
+	a.cfg.presentation = a.cfg.presentation.normalized()
 	if a.cfg.Password.Hash == "" && password != "" {
 		if !validPassword(password) {
 			return nil, errors.New("初始密码请设置为 12 到 256 个字符")
@@ -95,6 +141,13 @@ func openApp(dir, password string) (*app, error) {
 	if a.credits.Source != a.cfg.Source || a.credits.Rows == nil {
 		a.credits = newCredits(a.cfg.Source)
 	}
+	err = v.load("subscriptions.bin", &a.subs)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, errors.New("订阅持久化记录异常，请恢复缓存文件，防止重复查询")
+	}
+	if a.subs.Source != a.cfg.Source || a.subs.Rows == nil {
+		a.subs = newSubs(a.cfg.Source)
+	}
 	ready = true
 	return a, nil
 }
@@ -108,6 +161,7 @@ func (a *app) notify() {
 func (a *app) run(ctx context.Context) {
 	var wg sync.WaitGroup
 	wg.Go(func() { a.creditWorker(ctx) })
+	wg.Go(func() { a.subWorker(ctx) })
 	defer wg.Wait()
 	for ctx.Err() == nil {
 		a.mu.RLock()
@@ -117,6 +171,7 @@ func (a *app) run(ctx context.Context) {
 			a.refresh(ctx, cfg)
 			if ctx.Err() == nil {
 				a.startCredits(false)
+				a.startSubscriptions(false)
 			}
 		}
 		a.mu.RLock()
@@ -207,6 +262,9 @@ func (a *app) refresh(parent context.Context, s settings) {
 	}
 	var failed bool
 	wg.Go(func() { failed = forecasts(ctx, c, pool, old, s) })
+	if s.queuesEnabled() {
+		wg.Go(func() { fetchQueues(ctx, c, pool, s.Hidden) })
+	}
 	// fillActivity only changes hourly buckets. Do not race with projections.
 	fillActivity(ctx, a.history, pool, now)
 	wg.Wait()

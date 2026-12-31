@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -66,21 +67,46 @@ func allowedIP(ip netip.Addr) bool {
 	return ip.IsGlobalUnicast() && !ip.IsLinkLocalUnicast() && ip.String() != "100.100.100.200"
 }
 
+var errUnsupported = errors.New("当前 CPR 版本暂不支持该接口")
+
 type cprClient struct {
 	base, key string
 	http      *http.Client
 }
 
 func (c cprClient) get(ctx context.Context, path string, q url.Values) (obj, error) {
+	return c.do(ctx, "GET", path, q, nil, false)
+}
+
+func (c cprClient) getNullable(ctx context.Context, path string, q url.Values) (obj, error) {
+	return c.do(ctx, "GET", path, q, nil, true)
+}
+
+func (c cprClient) post(ctx context.Context, path string, payload any) (obj, error) {
+	return c.do(ctx, "POST", path, nil, payload, false)
+}
+
+func (c cprClient) do(ctx context.Context, method, path string, q url.Values, payload any, allowNull bool) (obj, error) {
 	endpoint := c.base + "/api/admin" + path
 	if len(q) > 0 {
 		endpoint += "?" + q.Encode()
 	}
-	req, err := http.NewRequestWithContext(ctx, "GET", endpoint, nil)
+	var body io.Reader
+	if payload != nil {
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			return nil, errors.New("构造 CPR 请求失败")
+		}
+		body = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, body)
 	if err != nil {
 		return nil, errors.New("CPR 地址格式错误")
 	}
 	req.Header.Set("Accept", "application/json")
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	req.Header.Set("X-API-Key", c.key)
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -89,6 +115,9 @@ func (c cprClient) get(ctx context.Context, path string, q url.Values) (obj, err
 	defer resp.Body.Close()
 	if resp.StatusCode == 401 || resp.StatusCode == 403 {
 		return nil, errors.New("CPR 管理密钥无效或权限不足")
+	}
+	if resp.StatusCode == 404 || resp.StatusCode == 405 {
+		return nil, errUnsupported
 	}
 	if resp.StatusCode != 200 {
 		return nil, fmt.Errorf("CPR 响应 HTTP %d", resp.StatusCode)
@@ -102,7 +131,7 @@ func (c cprClient) get(ctx context.Context, path string, q url.Values) (obj, err
 		Code int `json:"code"`
 		Data obj `json:"data"`
 	}
-	if json.Unmarshal(b, &env) != nil || env.Code != 200 || env.Data == nil {
+	if json.Unmarshal(b, &env) != nil || env.Code != 200 || (!allowNull && env.Data == nil) {
 		return nil, errors.New("CPR 管理 API 返回异常，请核对服务地址和密钥")
 	}
 	return env.Data, nil
